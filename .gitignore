@@ -1,0 +1,13 @@
+# 打包好的試玩檔（從 game/ 重新打包即可）
+*.zip
+
+# 可重新產生的中間檔
+測試用圖片/風格測試/
+game/assets/_debug/
+__pycache__/
+*.pyc
+
+# 系統檔
+Thumbs.db
+desktop.ini
+.DS_Store
