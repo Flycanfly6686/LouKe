@@ -86,14 +86,14 @@ def interior_fx(im):
     return vignette(fisheye(scanlines(grain(im, 14))))
 
 
-def figure_png(cut, cid, height=520):
-    """白天地圖用的立繪：雙色調＋顆粒，保留透明背景。"""
+def figure_png(cut, cid, height=520, palette="青"):
+    """白天地圖用的立繪：雙色調＋顆粒，保留透明背景。偽人版用血色。"""
     s = height / cut.height
     im = cut.resize((max(1, int(cut.width * s)), height), Image.LANCZOS)
     alpha = im.split()[3]
     rgb = Image.new("RGB", im.size, (255, 255, 255))
     rgb.paste(im, mask=alpha)
-    toned = grain(duotone(rgb, PALETTES["青"]), 16).convert("RGBA")
+    toned = grain(duotone(rgb, PALETTES[palette]), 16).convert("RGBA")
     toned.putalpha(alpha)
     toned.save(os.path.join(OUT, f"fig_{cid}.png"), optimize=True)
 
@@ -184,6 +184,7 @@ def main(debug=False):
         prep = (lambda im: ImageOps.mirror(im)) if (cfg["flip"] and has_art) else (lambda im: im)
         real, fake = cutout(prep(raw_real)), cutout(prep(raw_fake))
         figure_png(real, cid)
+        figure_png(fake, f"{cid}_fake", palette="血")        # 人物一覽、真相簿：現形的畫皮
         entry = {"art": has_art}
         if not cfg.get("staff"):
             flip = cfg["flip"] and has_art

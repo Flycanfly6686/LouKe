@@ -2,17 +2,24 @@
 // 背景聲依場景切換：outdoor（雨聲）／indoor（遠處的老戲曲）／quiet（只剩極輕的底噪）
 // 若放了 assets/audio/opera.mp3，室內會改播那個檔案（找不到就用合成的）。
 window.SFX = (() => {
-  let ctx = null, master = null, rainGain = null, musicGain = null, musicBus = null, muted = false;
+  // master＝音效（敲門、驚嚇…）；musicMaster＝背景聲（雨、戲曲、主畫面配樂）
+  let ctx = null, master = null, musicMaster = null, rainGain = null, musicGain = null, musicBus = null, muted = false;
+  const vol = { music: 0.8, sfx: 0.9 };
+  try { const v = JSON.parse(localStorage.getItem("louke_volume") || "null"); if (v) Object.assign(vol, v); } catch (e) {}
   let mode = "outdoor", unease = 0, timer = null, nextNote = 0, phrase = [], prevFreq = 0, fileMusic = null;
 
   function init() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = vol.sfx;
     master.connect(ctx.destination);
+    musicMaster = ctx.createGain();
+    musicMaster.gain.value = vol.music;
+    musicMaster.connect(ctx.destination);
     startRain();
     startMusicBus();
+    startTitleBus();
     setAmbience(mode);
   }
 
@@ -33,7 +40,7 @@ window.SFX = (() => {
     const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1400; bp.Q.value = 0.4;
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5000;
     rainGain = ctx.createGain(); rainGain.gain.value = 0;
-    src.connect(bp).connect(lp).connect(rainGain).connect(master);
+    src.connect(bp).connect(lp).connect(rainGain).connect(musicMaster);
     src.start();
   }
 
@@ -46,7 +53,7 @@ window.SFX = (() => {
     const delay = ctx.createDelay(1); delay.delayTime.value = 0.19;
     const fb = ctx.createGain(); fb.gain.value = 0.32;
     musicBus = ctx.createGain(); musicBus.gain.value = 1;
-    musicBus.connect(hp).connect(lp).connect(musicGain).connect(master);
+    musicBus.connect(hp).connect(lp).connect(musicGain).connect(musicMaster);
     lp.connect(delay).connect(fb).connect(delay); delay.connect(musicGain);
     // 唱片劈啪聲
     const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
@@ -130,6 +137,77 @@ window.SFX = (() => {
     }
   }
 
+  // ---------- 主畫面：詭異的懸疑配樂（合成） ----------
+  // 低沉的持續音＋走音的音樂盒＋玻璃般的高音泛音＋偶爾一聲像心跳的悶響
+  let titleGain = null, titleBus = null, titleTimer = null, nextBox = 0, nextBeat = 0;
+  function startTitleBus() {
+    titleGain = ctx.createGain(); titleGain.gain.value = 0;
+    titleBus = ctx.createGain(); titleBus.gain.value = 1;
+    const delay = ctx.createDelay(2); delay.delayTime.value = 0.43;
+    const fb = ctx.createGain(); fb.gain.value = 0.45;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+    titleBus.connect(titleGain); titleBus.connect(delay).connect(lp).connect(fb).connect(delay); lp.connect(titleGain);
+    titleGain.connect(musicMaster);
+    // 持續低音：兩個略為走調的 D，再疊一個降 E（小二度，不和諧）
+    [[36.7, 0.16], [36.95, 0.16], [73.4, 0.06], [77.8, 0.035]].forEach(([f, v]) => {
+      const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f;
+      const g = ctx.createGain(); g.gain.value = v;
+      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07 + Math.random() * 0.08; lg.gain.value = v * 0.6;
+      lfo.connect(lg).connect(g.gain); lfo.start();
+      o.connect(g).connect(titleGain); o.start();
+    });
+    // 風聲般的低噪
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer(4, true); n.loop = true;
+    const nf = ctx.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 380; nf.Q.value = 0.7;
+    const ng = ctx.createGain(); ng.gain.value = 0.05;
+    n.connect(nf).connect(ng).connect(titleGain); n.start();
+  }
+  // 音樂盒：D 小調加降二級，偶爾故意走音
+  const BOX = [587.3, 622.3, 698.5, 880, 932.3, 1174.7, 1244.5];
+  function boxNote(t, f) {
+    const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f * (Math.random() < 0.2 ? 0.97 : 1);
+    const o2 = ctx.createOscillator(); o2.type = "sine"; o2.frequency.value = f * 3.01;
+    const g = ctx.createGain(), g2 = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0008, t + 2.6);
+    g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(0.025, t + 0.005); g2.gain.exponentialRampToValueAtTime(0.0005, t + 0.8);
+    o.connect(g).connect(titleBus); o2.connect(g2).connect(titleBus);
+    o.start(t); o.stop(t + 2.7); o2.start(t); o2.stop(t + 0.9);
+  }
+  // 玻璃般的高音：慢慢浮起又消失
+  function glass(t) {
+    const f = [1396.9, 1479.98, 1760][Math.floor(Math.random() * 3)];
+    const o = ctx.createOscillator(); o.type = "triangle"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.985, t + 6);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.018, t + 2.5); g.gain.linearRampToValueAtTime(0, t + 6);
+    o.connect(g).connect(titleBus); o.start(t); o.stop(t + 6.1);
+  }
+  function scheduleTitle() {
+    if (!ctx || mode !== "title") return;
+    const now = ctx.currentTime;
+    while (nextBox < now + 1.5) {
+      // 一小句音樂盒（3–6 個音），然後停很久
+      const n = 3 + Math.floor(Math.random() * 4);
+      let t = nextBox, i = Math.floor(Math.random() * 4);
+      for (let k = 0; k < n; k++) {
+        boxNote(t, BOX[i]);
+        i = Math.max(0, Math.min(BOX.length - 1, i + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.7 ? 1 : 2)));
+        t += [0.45, 0.6, 0.9][Math.floor(Math.random() * 3)] * (k === n - 2 ? 1.6 : 1);   // 句尾放慢，像發條快轉完
+      }
+      if (Math.random() < 0.5) glass(t + 1);
+      nextBox = t + 3 + Math.random() * 4;
+    }
+    while (nextBeat < now + 1.5) {
+      // 偶爾兩聲低沉的心跳
+      thumpTo(nextBeat, 48, 0.55, titleBus); thumpTo(nextBeat + 0.28, 44, 0.4, titleBus);
+      nextBeat += 7 + Math.random() * 6;
+    }
+  }
+  function thumpTo(t, freq, vol, dest) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(freq * 1.5, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.08);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + 0.4);
+  }
+
   function tryFileMusic() {
     if (fileMusic !== null) return;
     const a = new Audio("assets/audio/opera.mp3");
@@ -143,11 +221,17 @@ window.SFX = (() => {
     mode = m;
     if (!ctx) return;
     const t = ctx.currentTime;
-    rainGain.gain.setTargetAtTime(m === "outdoor" ? 0.07 : m === "quiet" ? 0.012 : 0, t, 0.5);
+    rainGain.gain.setTargetAtTime(m === "outdoor" ? 0.07 : m === "title" ? 0.025 : m === "quiet" ? 0.012 : 0, t, 0.5);
+    titleGain.gain.setTargetAtTime(m === "title" ? 0.9 : 0, t, m === "title" ? 1.2 : 0.4);
+    if (m === "title") {
+      if (nextBox < t) { nextBox = t + 1.2; nextBeat = t + 4; }
+      if (!titleTimer) titleTimer = setInterval(scheduleTitle, 300);
+      scheduleTitle();
+    }
     const level = 0.55 * (1 - unease * 0.8);           // 畫皮越多，曲聲越小
     musicGain.gain.setTargetAtTime(m === "indoor" && !fileMusic ? level : 0, t, 0.8);
     if (fileMusic) {
-      fileMusic.volume = m === "indoor" && !muted ? 0.35 * (1 - unease * 0.8) : 0;
+      fileMusic.volume = m === "indoor" ? 0.35 * vol.music * (1 - unease * 0.8) : 0;
       if (m === "indoor") fileMusic.play().catch(() => {}); else fileMusic.pause();
     }
     if (m === "indoor") {
@@ -204,11 +288,14 @@ window.SFX = (() => {
       o.connect(g).connect(master); o.start(t); o.stop(t + 0.45);
       thump(t, 60, 1.3);
     },
-    toggleMute() {
-      muted = !muted;
-      if (master) master.gain.value = muted ? 0 : 0.9;
+    // 音量：0～1，會記在瀏覽器裡
+    getVolume() { return { ...vol }; },
+    setVolume(kind, v) {
+      vol[kind] = Math.max(0, Math.min(1, v));
+      try { localStorage.setItem("louke_volume", JSON.stringify(vol)); } catch (e) {}
+      if (!ctx) return;
+      (kind === "music" ? musicMaster : master).gain.setTargetAtTime(vol[kind], ctx.currentTime, 0.05);
       if (fileMusic) setAmbience(mode);
-      return muted;
     }
   };
 })();

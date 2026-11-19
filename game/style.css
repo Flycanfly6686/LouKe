@@ -35,8 +35,10 @@ button.ghost { font-size: .8em; background: none; border: 1px solid var(--teal-l
 button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 
 /* 標題 */
-#title-screen { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 0 0 2.5% 62%; gap: .5em; }
-#title-screen .hint { font-size: .85em; color: var(--teal-dim); margin: 0; }
+/* 標題字畫在背景圖右側（約 70%–86%、上 15%–76%），按鈕排成一列放在標題正下方 */
+#title-screen { display: flex; flex-wrap: wrap; flex-direction: row; align-content: flex-end; justify-content: flex-end; padding: 0 9% 2.2% 0; gap: .5em 1em; box-sizing: border-box; }
+#title-screen button.big { font-size: 1.15em; padding: .4em 1.3em; }
+#title-screen .hint { flex-basis: 100%; text-align: right; font-size: .8em; color: var(--teal-dim); margin: 0; }
 
 /* 旁白 */
 #narration { background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -196,3 +198,80 @@ h3.sub { font-size: 1.05em; color: var(--teal); letter-spacing: .3em; margin: .9
 .saves button:hover:not(:disabled) { background: rgba(30, 90, 80, .7); border-color: var(--teal); }
 .saves button:disabled { opacity: .35; cursor: default; }
 .saves small { display: block; color: var(--teal-dim); font-size: .8em; margin-top: .2em; }
+
+/* ---------- 分頁、人物一覽、圖鑑、設定 ---------- */
+.tabs { display: flex; gap: .5em; margin-bottom: .8em; border-bottom: 1px solid var(--teal-line); }
+.tabs button { font-size: 1em; padding: .35em 1.2em; color: var(--teal-dim); background: none; border: 1px solid transparent; border-bottom: 0; }
+.tabs button.on { color: var(--teal); border-color: var(--teal-line); background: rgba(10, 40, 36, .6); }
+.journal-note { color: var(--teal-dim); font-size: .85em; margin: 0 0 .6em; }
+.roster-grid { grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); }
+.roster-grid .card { cursor: default; }
+.roster-grid .card.click { cursor: pointer; }
+.roster-grid .card.click:hover { border-color: var(--teal); background: rgba(20, 60, 54, .85); }
+.roster-grid .pic { height: 8em; background-size: contain; background-position: center bottom; }
+.roster-grid .card.unknown .pic { filter: brightness(0); opacity: .75; }
+.roster-grid .card.unknown .nm { color: var(--teal-dim); }
+.detail { display: flex; gap: 1.4em; align-items: flex-start; }
+.detail .pic { flex: 0 0 13em; height: 20em; background: center bottom / contain no-repeat; }
+.detail .info { flex: 1; line-height: 1.7; }
+.detail .role { color: var(--teal); margin: 0 0 .4em; letter-spacing: .2em; }
+.detail .kv { margin: .2em 0; }
+.detail .kv span { display: inline-block; width: 3.5em; color: var(--teal-dim); }
+.detail .quote { margin: .3em 0; padding: .3em .7em; border-left: 2px solid var(--teal-line); color: #cfe9e2; font-size: .95em; }
+.detail .quote span { color: var(--teal-dim); }
+.red { color: var(--blood); }
+.love { color: #f0a0b8; }
+.gold { color: #e8d39a; }
+button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(--teal); background: rgba(10, 40, 36, .6); border: 1px solid var(--teal-line); }
+.settings { display: flex; flex-direction: column; gap: .8em; align-items: stretch; max-width: 26em; margin: 0 auto; }
+.settings button { font-size: 1.1em; padding: .5em; letter-spacing: .3em; color: var(--teal); background: rgba(10, 40, 36, .6); border: 1px solid var(--teal-line); }
+.settings button:hover { background: rgba(30, 90, 80, .7); border-color: var(--teal); }
+.settings button.danger { color: #f0b0a8; border-color: rgba(200, 53, 44, .55); }
+.vol { display: flex; align-items: center; gap: .8em; }
+.vol span { flex: 0 0 5em; color: var(--teal-dim); }
+.vol input { flex: 1; accent-color: #8fe8d2; }
+.vol b { flex: 0 0 2.2em; text-align: right; font-weight: normal; color: var(--teal); }
+
+/* ---------- 地圖提示 ---------- */
+.map button.m-letter { border: 1px dashed rgba(220, 70, 60, .9); box-shadow: inset 0 0 .8em rgba(200, 53, 44, .25); }
+.map button.m-target { border: 2px solid rgba(230, 60, 50, .95); animation: target-pulse 1.4s ease-in-out infinite; }
+.map button.m-quest { border-color: rgba(232, 211, 154, .85); box-shadow: inset 0 0 .8em rgba(232, 211, 154, .18); }
+.map button.m-scene { border-color: rgba(120, 200, 230, .8); box-shadow: inset 0 0 .8em rgba(120, 200, 230, .15); }
+@keyframes target-pulse { 0%, 100% { box-shadow: 0 0 .2em rgba(230, 60, 50, .4); } 50% { box-shadow: 0 0 1.1em rgba(230, 60, 50, .85); } }
+.map .tags { display: block; margin-top: .2em; }
+.map .tags i, .map-legend i { font-style: normal; font-size: .72em; padding: 0 .35em; margin: 0 .15em; border: 1px solid; white-space: nowrap; }
+.t-letter { color: #f0a098; border-style: dashed !important; }
+.t-target { color: #ff8a80; }
+.t-quest { color: #e8d39a; }
+.t-scene { color: #9fd8ee; }
+.t-done { color: var(--teal-dim); text-decoration: line-through; }
+.map-legend { color: var(--teal-dim); font-size: .85em; margin-top: .8em; line-height: 2; }
+.settings .toggle { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; cursor: pointer; }
+.settings .toggle input { width: 1.2em; height: 1.2em; accent-color: #8fe8d2; }
+.settings .toggle small { grid-column: 2; color: var(--teal-dim); font-size: .78em; line-height: 1.5; }
+
+/* 上方列：提示文字太長時截斷，不要把其他東西擠到換行 */
+#topbar > * { white-space: nowrap; flex-shrink: 0; }
+#topbar #guest-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 名錄 ---------- */
+.lex { display: grid; grid-template-columns: repeat(auto-fill, minmax(18em, 1fr)); gap: .5em; }
+.lex-item { padding: .5em .8em; background: rgba(2, 14, 13, .7); border: 1px solid var(--teal-line); font-size: .9em; line-height: 1.6; }
+.lex-item b { color: #e6f7f2; font-size: 1.05em; letter-spacing: .1em; }
+.lex-item p { margin: .3em 0 0; color: #cfe9e2; }
+.lex-item p + p { border-top: 1px dashed rgba(143, 232, 210, .2); padding-top: .3em; }
+.lex-item.locked b { color: var(--teal-dim); }
+.lex-more { color: var(--teal-dim) !important; font-size: .85em; }
+#btn-journal.dot::after { content: "●"; color: #e8d39a; margin-left: .3em; font-size: .8em; }
+
+/* ---------- 好感提示 ---------- */
+#toast { position: absolute; right: 3%; top: 9%; z-index: 25; display: flex; flex-direction: column; gap: .3em; align-items: flex-end; pointer-events: none; }
+#toast div { font-size: .95em; padding: .25em .8em; background: rgba(2, 14, 13, .85); border: 1px solid var(--teal-line); animation: toast-in 2.6s ease forwards; }
+#toast .up { color: #f0a0b8; }
+#toast .down { color: var(--teal-dim); }
+@keyframes toast-in { 0% { opacity: 0; transform: translateX(1em); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.detail .kv.hint { color: #e8d39a; font-size: .9em; }
+
+/* ---------- 戀愛 ---------- */
+#actions button.love { color: #f0a0b8; border-color: rgba(240, 160, 184, .5); }
+#toast .love { color: #f0a0b8; }
