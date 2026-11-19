@@ -126,6 +126,118 @@ window.ASSET_DATA = {
         ]
       ],
       "hands": "qian"
+    },
+    "gu": {
+      "art": true,
+      "eyes": [
+        [
+          657.0,
+          215.9
+        ],
+        [
+          714.1,
+          222.3
+        ]
+      ],
+      "hands": "gu"
+    },
+    "chen": {
+      "art": true,
+      "eyes": [
+        [
+          604.0,
+          171.5
+        ],
+        [
+          660.7,
+          171.6
+        ]
+      ],
+      "hands": "chen"
+    },
+    "he": {
+      "art": true,
+      "eyes": [
+        [
+          605.3,
+          169.0
+        ],
+        [
+          686.1,
+          168.9
+        ]
+      ],
+      "hands": "he"
+    },
+    "ye": {
+      "art": true,
+      "eyes": [
+        [
+          604.6,
+          177.8
+        ],
+        [
+          675.4,
+          177.8
+        ]
+      ],
+      "hands": "ye"
+    },
+    "tou": {
+      "art": true,
+      "eyes": [
+        [
+          598.3,
+          224.2
+        ],
+        [
+          670.1,
+          224.2
+        ]
+      ],
+      "hands": "tou"
+    },
+    "afu": {
+      "art": true,
+      "eyes": [
+        [
+          607.1,
+          189.4
+        ],
+        [
+          671.9,
+          189.4
+        ]
+      ],
+      "hands": "afu"
+    },
+    "qin": {
+      "art": true,
+      "eyes": [
+        [
+          594.1,
+          184.7
+        ],
+        [
+          654.3,
+          184.8
+        ]
+      ],
+      "hands": "qin"
+    },
+    "yagu": {
+      "art": true,
+      "eyes": [
+        [
+          605.5,
+          180.4
+        ],
+        [
+          668.8,
+          180.5
+        ]
+      ],
+      "hands": "yagu"
     }
   },
   "locations": {
@@ -136,16 +248,16 @@ window.ASSET_DATA = {
       "placeholder": false
     },
     "counter": {
-      "placeholder": true
+      "placeholder": false
     },
     "corridor": {
-      "placeholder": true
+      "placeholder": false
     },
     "yard": {
-      "placeholder": true
+      "placeholder": false
     },
     "woodshed": {
-      "placeholder": true
+      "placeholder": false
     },
     "room1": {
       "placeholder": false

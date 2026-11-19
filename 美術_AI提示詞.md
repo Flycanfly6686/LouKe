@@ -289,7 +289,236 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 ```
 > 畫符的人指尖會沾硃砂，可以當作真人的小細節。
 
-### 11. 客棧夥伴（只需要真人版，後期劇情再做偽人版）
+### 11. 儺面匠 顧老刀（喜歡雕刻的老人）
+- 檔名：`NPC/char_gu/char_gu_real.jpg`、`char_gu_fake.jpg`、`char_gu_finger.jpg`
+- 構圖：**16:9 橫圖、白底、人物置中、膝上到全身、正面直視**，跟其他角色一致
+
+**角色介紹**
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 顧長庚，人稱「顧老刀」，七十二歲 |
+| 身分 | 雕了一輩子儺面（驅邪儀式戴的木面具）的老匠人，走到哪刻到哪 |
+| 外貌 | 矮瘦駝背，白髮白長眉，**額頭上推著一張刻到一半的儺面**，腰間插著一排刻刀，手裡永遠握著一塊木頭在削 |
+| 個性 | 和氣、愛笑、耳背，說話慢吞吞；看人時會盯著對方的臉很久，「記下來，回頭刻」 |
+| 來歷 | 三十年前，有人出高價向他訂了一百張**沒有五官的面具**。他照做了，後來才知道那是無面門。他這輩子都在刻「有臉的面具」贖罪 |
+| 與主角 | 白天可以花錢**請他雕一個人的木像**，隔天拿到 |
+| 劇情定位 | 柳先生的醒木是他刻的，兩人是三十年的舊識；他也最疼樓裡的小乞丐石頭，常刻小木鳥給他 |
+| 破綻設計 | 路引寫「額上推著儺面」，**偽人版沒有儺面**；臉上的皺紋底下隱約透出**木紋** |
+
+> **玩法**：請顧老刀雕像（15 文），隔天早上拿到。真人的木像五官清楚；**畫皮的木像，他怎麼刻都刻不出臉**。這是很強的線索，所以要花錢、要等一天。顧老刀自己是畫皮時，雕出來的每個人都沒有臉。
+
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, very old Chinese wood carver, 72 years old, short thin and hunched, long white eyebrows and wispy white beard, deeply lined kind face, a half-carved wooden Nuo ritual mask pushed up on top of his forehead, patched brown work robe dusted with wood shavings, a row of small carving knives tucked in his belt, holding a small block of wood and a knife in his hands, gentle squinting smile, looking straight at the viewer, Five Dynasties period northern China
+```
+
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，年邁的木雕老匠人，七十二歲，矮小清瘦駝背，雪白長眉和稀疏白鬍，滿臉深刻但和善的皺紋，額頭上推著一張刻到一半的木製儺面具，打補丁的褐色工作袍沾滿木屑，腰帶上插著一排小刻刀，雙手拿著一塊小木頭和刻刀，瞇眼和氣地笑，直視觀看者，五代十國北方
+```
+
+**偽人版**：用真人版做底圖局部重繪，只改這幾點
+```
+英文：no mask on his forehead, faint wood grain texture visible under the skin of his face like carved wood, eyes wide open and unblinking instead of squinting, smile slightly too wide
+中文：額頭上沒有儺面具，臉部皮膚底下隱約透出像雕刻木頭的木紋，眼睛睜大不眨（不再瞇眼），笑容略寬
+```
+> 真人總是瞇著眼笑，偽人版**眼睛睜開**，玩家見過真人版就會覺得不對。木紋要淡，套濾鏡後還看得出來就好。
+
+**手部素材表**
+```
+英文：character sheet of six hands of a very old wood carver, back of the hand view, thumb on the left, thin wrinkled skin, swollen knuckles, small healed knife cuts, wood dust in the creases, arranged in 2 rows of 3, white background, ink illustration:
+1. one extra knuckle on each finger  2. six fingers  3. black or missing fingernails
+4. abnormally long fingers  5. stitched seams between the fingers  6. normal hand
+中文：年邁木雕匠的手部設定表，手背朝上，拇指在左，皮膚薄而多皺，指節腫大，有癒合的小刀傷，皺褶裡卡著木屑，2 排 3 隻，白底墨線插畫：
+1. 每根手指多一節指節　2. 六根手指　3. 指甲發黑或脫落
+4. 手指異常細長　5. 指縫間有縫線　6. 正常的手
+```
+
+### 12. 逃兵 陳小六
+- 檔名：`NPC/char_chen/char_chen_real.jpg`、`char_chen_fake.jpg`、`char_chen_finger.jpg`
+
+**角色介紹**
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 陳小六，十九歲 |
+| 身分 | 從北邊潰軍裡逃出來的小兵。五代的軍隊會在士兵臉上**刺字**防止逃跑，他的**左頰有刺字** |
+| 外貌 | 瘦高、髒、頭髮亂，破爛的軍襖，用布巾想遮住臉上的刺字，赤腳或草鞋 |
+| 個性 | 膽小、多話、緊張時會一直道歉；其實心地很好 |
+| 來歷 | 他跟秀娘的丈夫**林大柱是同一隊的**。他知道大柱怎麼死的——大柱的屍體，臉皮被剝走了 |
+| 與主角 | 他沒有像樣的路引，只有一張偷來的。收留逃兵犯法 |
+| 劇情定位 | 牽動老周和秀娘的主線：老周埋的那具沒有臉的屍體，真的是林大柱嗎？韓九在樓裡時，會想抓他歸案 |
+| 破綻設計 | 跟老周的痣一樣，**偽人版的刺字換到右頰** |
+
+> **玩法**：他會在白天事件裡被韓九發現，你要選「交出去／替他求情／藏進柴房」。他的路引本來就是假的，所以「路引有問題」對他不一定代表畫皮，故意讓玩家為難。
+
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, young deserter soldier, 19 years old, tall and skinny, dirty face, messy hair, dark tattooed characters on his LEFT cheek, torn padded army jacket with a frayed sash, straw sandals, a dirty cloth pulled half up trying to hide the tattoo, hunched nervous posture, frightened apologetic eyes, looking straight at the viewer, Five Dynasties period northern China
+```
+
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，年輕的逃兵，十九歲，瘦高，臉上髒污，頭髮凌亂，左頰刺著深色的字，破爛的棉軍襖繫著磨損的腰帶，草鞋，用一塊髒布半遮著臉上的刺字，縮著肩膀很緊張，眼神驚恐又像在道歉，直視觀看者，五代十國北方
+```
+
+**偽人版**
+```
+英文：the face tattoo is on the RIGHT cheek instead, the cloth is no longer hiding it, standing straight and calm, eyes unblinking, faint smile
+中文：臉上的刺字換到右頰，也不再用布遮住，站得筆直平靜，不眨眼，嘴角淡淡的笑
+```
+> 真人**一直想遮住刺字、縮著身子**；偽人不覺得刺字有什麼好遮的，站姿反而很挺。刺字是 AI 畫的，看不懂沒關係，只要清楚在哪一邊。建議直接把真人版**水平翻轉**當偽人版底圖，再局部重繪表情和姿勢。
+
+**手部素材表**
+```
+英文：character sheet of six hands of a young starving soldier, back of the hand view, thumb on the left, bony fingers, dirt under the nails, rope burns and blisters, frayed army sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration:
+1–6 同上（多一節／六指／黑指甲／細長／縫線／正常）
+中文：年輕挨餓小兵的手部設定表，手背朝上，拇指在左，手指骨瘦，指甲縫有泥，有繩索勒痕和水泡，手腕是磨損的軍襖袖口，2 排 3 隻，白底墨線插畫，1–6 同上
+```
+
+### 13. 鹽商 何滿倉
+- 檔名：`NPC/char_he/char_he_real.jpg`、`char_he_fake.jpg`、`char_he_finger.jpg`
+
+**角色介紹**
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 何滿倉，四十六歲 |
+| 身分 | 南北跑貨的鹽商，渡口封了，一車鹽困在霜渡 |
+| 外貌 | 矮胖、圓臉、兩撇小鬍子，毛邊棉袍，手指上戴兩枚玉扳指，腰掛算盤，肩上扛一小袋鹽 |
+| 個性 | 精明市儈、愛討價還價、怕死；但講信用，說好的價錢絕不反悔 |
+| 來歷 | 他賣的不全是官鹽。韓九查他很久了 |
+| 與主角 | 白天可以**向他買鹽，比廚房便宜一半** |
+| 劇情定位 | 畫皮怕鹽，所以**他是樓裡最不像會被換掉的人**，但也因此最讓人放心不下；跟韓九有「私鹽」的恩怨 |
+| 破綻設計 | 偽人版**人皮不合身**：身子胖，臉皮和脖子的皮卻鬆垮下垂，像一件太大的衣服；肩上的鹽袋破了，鹽灑在地上，他的腳離鹽遠遠的 |
+
+> **玩法**：他是畫皮的話，賣給你的鹽是**沙子**（奉鹽茶時客人一定都喝，鹽茶失效），玩家要從「怎麼大家都喝了」察覺不對。
+
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, plump middle-aged salt merchant, 46 years old, short and round, round face with a thin twin mustache, fur-trimmed padded robe, two jade rings on his fingers, wooden abacus hanging at his belt, a small sack of coarse salt on his shoulder, shrewd calculating smile, looking straight at the viewer, Five Dynasties period northern China
+```
+
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，矮胖的中年鹽商，四十六歲，圓臉，兩撇細鬍子，毛邊棉袍，手指戴兩枚玉扳指，腰間掛著木算盤，肩上扛著一小袋粗鹽，精明算計的笑容，直視觀看者，五代十國北方
+```
+
+**偽人版**
+```
+英文：the skin of his face and neck hangs loose and saggy like an oversized garment that does not fit his body, the salt sack is torn and salt is spilling on the ground, his feet stepping away from the salt, eyes unblinking
+中文：臉和脖子的皮鬆垮下垂，像一件不合身、太大的衣服，肩上的鹽袋破了，鹽灑在地上，他的腳往後躲開那些鹽，不眨眼
+```
+> 「皮不合身」是本作最直接的畫皮意象，可以畫得明顯一點，但不要畫成融化。
+
+**手部素材表**
+```
+英文：character sheet of six hands of a plump merchant, back of the hand view, thumb on the left, short thick fingers, a jade ring on the index finger, soft well-fed skin, fur-trimmed sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration, 1–6 same as above
+中文：胖商人的手部設定表，手背朝上，拇指在左，手指短而粗，食指戴玉扳指，皮膚柔軟，手腕是毛邊袖口，2 排 3 隻，白底墨線插畫，1–6 同上
+```
+> 第 4 種「手指異常細長」放在他短胖的手上會特別明顯，很好用。
+
+### 14. 盲眼繡娘 葉小蟬
+- 檔名：`NPC/char_ye/char_ye_real.jpg`、`char_ye_fake.jpg`、`char_ye_finger.jpg`
+
+**角色介紹**
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 葉小蟬，十七歲 |
+| 身分 | 汴州的繡娘，三年前一場高燒後失明，靠手指摸針腳繼續刺繡 |
+| 外貌 | 清秀纖細，**雙眼蒙著一條白紗**，素色衣裙，領口別著一排繡花針，手持竹繡繃，另一手搭著竹杖 |
+| 個性 | 安靜、敏銳、說話很輕；耳朵極好，能聽出每個人的腳步聲和心跳 |
+| 來歷 | 她要去北方交一件嫁衣的尾款——那件嫁衣，就是**蘇姑娘身上那件**，她一摸就認出自己的針腳 |
+| 與主角 | 向她「問起他人」時，她可能說「那個人……沒有心跳」 |
+| 劇情定位 | 第二位能「看穿」畫皮的人，但她**偶爾會聽錯**（人緊張時心跳也會亂），所以不能全信 |
+| 破綻設計 | 舉燈照臉時，她的眼睛被白紗遮住，**看不到眼睛的破綻**；偽人版的白紗上，透出兩個**正在看你的眼睛形狀** |
+
+> **玩法**：她讓「舉燈照臉」失效，玩家只能靠路引和手部判斷。白天她的「心跳」情報很有用，但約兩成會出錯。
+
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, delicate young blind embroiderer, 17 years old, slender, pretty gentle face, both eyes covered by a thin white silk blindfold tied behind her head, long hair in a simple low braid, plain pale cotton dress, a row of embroidery needles pinned on her collar, holding a round bamboo embroidery hoop with unfinished red embroidery, a thin bamboo cane in the other hand, head slightly turned as if listening, Five Dynasties period northern China
+```
+
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，纖細的年輕盲眼繡娘，十七歲，身形單薄，五官清秀溫柔，雙眼蒙著一條在腦後綁起的白色薄紗，長髮編成簡單的低辮，素色棉布衣裙，領口別著一排繡花針，一手拿著繡了一半紅色花樣的竹繡繃，另一手拄著細竹杖，頭微微側著像在聆聽，五代十國北方
+```
+
+**偽人版**
+```
+英文：the outline of two open eyes clearly visible through the thin white blindfold, staring directly at the viewer, head facing straight forward instead of tilted to listen, faint smile
+中文：薄白紗底下清楚透出兩隻睜開的眼睛輪廓，正直直盯著觀看者，頭不再側著聆聽而是正對前方，嘴角淡淡的笑
+```
+> 真人**頭側著在聽**，偽人**臉正對著你在看**。這個姿勢差別比任何怪異表情都毛。
+
+**手部素材表**
+```
+英文：character sheet of six hands of a young blind embroiderer, back of the hand view, thumb on the left, slender delicate fingers, tiny needle pricks on the fingertips, a red thread wrapped around one finger, plain pale sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration, 1–6 same as above
+中文：年輕盲眼繡娘的手部設定表，手背朝上，拇指在左，手指纖細，指尖有細小的針孔，一根手指上纏著紅線，手腕是素色袖口，2 排 3 隻，白底墨線插畫，1–6 同上
+```
+
+### 15. 小乞丐 石頭
+- 檔名：`NPC/char_tou/char_tou_real.jpg`、`char_tou_fake.jpg`、`char_tou_finger.jpg`
+
+**角色介紹**
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 石頭，十歲左右（自己也不知道） |
+| 身分 | 霜渡鎮的小乞丐，鎮上每條巷子都熟 |
+| 外貌 | 瘦小、黑、頭髮亂成一團，穿一件大人的舊棉襖拖到膝蓋，赤腳，捧著一個缺角的碗，脖子上用繩子掛著一隻**顧老刀刻的小木鳥** |
+| 個性 | 機靈、嘴甜、愛討吃的，什麼都看在眼裡 |
+| 來歷 | 爹娘是這個月失蹤的七個人之一。他一直在等他們回來 |
+| 與主角 | 花 5 文請他**跑腿打聽**：他會告訴你昨晚誰去過哪裡 |
+| 劇情定位 | 最讓人不忍心的角色。若他的爹娘「回來」叩門……那是另一個故事 |
+| 破綻設計 | 偽人版脖子上**沒有木鳥**，碗裡裝的是**紙錢**；眼神太老，不像小孩 |
+
+> **玩法**：他的情報最便宜，但小孩的話不一定準。他是畫皮的話，打聽來的消息會故意栽贓給真人。
+
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, small beggar boy, about 10 years old, thin and dark-skinned, wild messy hair, wearing an adult's old padded jacket that reaches his knees, barefoot and muddy, holding a chipped empty bowl with both hands, a small hand-carved wooden bird hanging from a string around his neck, cheeky hopeful grin, looking straight at the viewer, Five Dynasties period northern China
+```
+
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，瘦小的小乞丐，約十歲，皮膚黝黑，頭髮亂成一團，穿著一件長到膝蓋的大人舊棉襖，赤腳沾滿泥，雙手捧著一個缺角的空碗，脖子上用繩子掛著一隻手刻的小木鳥，調皮又充滿期待的笑，直視觀看者，五代十國北方
+```
+
+**偽人版**
+```
+英文：no wooden bird on his neck, the bowl is full of paper money, his eyes look old and tired like an adult's, mouth closed, no smile, perfectly still
+中文：脖子上沒有木鳥，碗裡裝滿紙錢，眼神蒼老疲倦像大人，嘴巴閉著沒有笑，一動也不動
+```
+> 小孩角色**不要畫恐怖臉**，破綻放在「眼神不像小孩」和道具上就夠了，反而更讓人難受。
+
+**手部素材表**
+```
+英文：character sheet of six small hands of a 10-year-old beggar boy, back of the hand view, thumb on the left, small thin dirty hands, chapped skin, oversized ragged sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration, 1–6 same as above
+中文：十歲小乞丐的手部設定表，手背朝上，拇指在左，小而瘦的髒手，皮膚皸裂，手腕是過大的破袖口，2 排 3 隻，白底墨線插畫，1–6 同上
+```
+
+### 五位新角色的關係
+```
+ 顧老刀 ──(三十年舊識，醒木是他刻的)── 柳先生
+   │
+ (刻木鳥給他)
+   │
+ 石頭 ──(爹娘失蹤)── ？
+
+ 陳小六 ──(同隊的兵)── 林大柱（秀娘的丈夫）── 老周埋的那具沒有臉的屍體
+   │
+ (要抓逃兵)
+   │
+ 韓九 ──(查私鹽)── 何滿倉
+
+ 葉小蟬 ──(她繡的嫁衣)── 蘇姑娘
+```
+
+### 16. 客棧夥伴（只需要真人版，後期劇情再做偽人版）
 
 | 角色 | 檔名 | 英文重點 | 中文重點 |
 |---|---|---|---|

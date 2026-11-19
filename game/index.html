@@ -16,6 +16,7 @@
   <!-- 標題 -->
   <div id="title-screen" class="layer">
     <button id="btn-start" class="big">開　門　營　業</button>
+    <button id="btn-load" class="big">讀　取　存　檔</button>
     <p class="hint">建議開啟聲音・點擊畫面推進文字</p>
   </div>
 
@@ -29,8 +30,11 @@
       <span id="guest-info"></span>
       <span id="coins"></span>
       <span id="ap"></span>
+      <button id="btn-journal" class="ghost">線索簿</button>
       <button id="btn-items" class="ghost">道具</button>
       <button id="btn-notice" class="ghost">重讀告示</button>
+      <button id="btn-save" class="ghost">存檔</button>
+      <button id="btn-title" class="ghost">主畫面</button>
       <button id="btn-mute" class="ghost">聲音：開</button>
     </div>
     <div id="dialog">
@@ -62,6 +66,17 @@
       <p id="result-desc"></p>
       <div id="result-rows"></div>
       <button id="btn-again" class="big">重新開始</button>
+    </div>
+  </div>
+
+  <!-- 確認視窗 -->
+  <div id="confirm" class="layer hidden">
+    <div class="confirm-box">
+      <p id="confirm-text"></p>
+      <div class="confirm-row">
+        <button id="confirm-yes" class="big small">確定</button>
+        <button id="confirm-no" class="big small">取消</button>
+      </div>
     </div>
   </div>
 

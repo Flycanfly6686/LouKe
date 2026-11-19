@@ -33,20 +33,25 @@ CHARS = {
     "han":    {"dir": "char_han",    "flip": False, "eyes": [(352, 213), (440, 213)], "ph": "cap",   "hands": "han"},
     "yun":    {"dir": "char_yun",    "flip": False, "eyes": [(669, 168), (712, 168)], "ph": "dao",   "hands": "yun"},
     "qian":   {"dir": "char_qian",   "flip": False, "eyes": [(667, 188), (710, 188)], "ph": "plain_f", "hands": "qian"},
-    # 夥計：不叩門，只需要白天的立繪
-    "afu":    {"dir": "char_afu",    "flip": False, "eyes": None, "ph": "boy",     "hands": None, "staff": True},
-    "qin":    {"dir": "char_qin",    "flip": False, "eyes": None, "ph": "stout",   "hands": None, "staff": True},
-    "yagu":   {"dir": "char_yagu",   "flip": False, "eyes": None, "ph": "plain_f", "hands": None, "staff": True},
+    "gu":     {"dir": "char_gu",     "flip": False, "eyes": [(688, 214), (750, 220)], "ph": "wrap",    "hands": "gu"},
+    "chen":   {"dir": "char_chen",   "flip": False, "eyes": [(658, 169), (718, 169)], "ph": "plain",   "hands": "chen"},
+    "he":     {"dir": "char_he",     "flip": False, "eyes": [(641, 169), (726, 169)], "ph": "stout",   "hands": "he"},
+    "ye":     {"dir": "char_ye",     "flip": False, "eyes": [(653, 175), (728, 175)], "ph": "plain_f", "hands": "ye"},
+    "tou":    {"dir": "char_tou",    "flip": False, "eyes": [(650, 205), (730, 205)], "ph": "boy",     "hands": "tou"},
+    # 夥計：不叩門，一開始就在樓裡（也做眼睛和手，噩夢與真相簿會用到）
+    "afu":    {"dir": "char_afu",    "flip": False, "eyes": [(653, 180), (723, 180)], "ph": "boy",     "hands": "afu"},
+    "qin":    {"dir": "char_qin",    "flip": False, "eyes": [(668, 173), (733, 173)], "ph": "stout",   "hands": "qin"},
+    "yagu":   {"dir": "char_yagu",   "flip": False, "eyes": [(653, 180), (720, 180)], "ph": "plain_f", "hands": "yagu"},
 }
 
 # 白天地圖的地點背景：檔名 → 來源（AI底圖/background/ 的檔名；或從現有圖裁切的暫代）
 LOCATIONS = {
     "hall":     {"src": "客棧_大廳.png"},
     "kitchen":  {"src": "客棧_廚房.png"},
-    "counter":  {"src": "客棧_櫃台.png",  "fallback": ("客棧_大廳.png", (1040, 300, 1672, 655))},
-    "corridor": {"src": "客棧_二樓走廊.png", "fallback": ("客棧_大廳.png", (560, 150, 1110, 460))},
-    "yard":     {"src": "客棧_後院.png",  "fallback": ("background 1.jpg", None)},
-    "woodshed": {"src": "客棧_柴房.png",  "fallback": ("客棧_廚房.png", (0, 430, 640, 790))},
+    "counter":  {"src": "櫃台.jpg",  "fallback": ("客棧_大廳.png", (1040, 300, 1672, 655))},
+    "corridor": {"src": "二樓走廊.jpg", "fallback": ("客棧_大廳.png", (560, 150, 1110, 460))},
+    "yard":     {"src": "後院.jpg",  "fallback": ("background 1.jpg", None)},
+    "woodshed": {"src": "柴房.jpg",  "fallback": ("客棧_廚房.png", (0, 430, 640, 790))},
     "room1":    {"src": "客房_1.png"},
     "room2":    {"src": "客房_2.png"},
     "room3":    {"src": "客房_3.png"},
