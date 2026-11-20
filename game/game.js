@@ -137,7 +137,20 @@
     $("panel-modal").classList.remove("hidden");
     if (bind) bind($("panel-body"));
   }
-  const closePanel = () => $("panel-modal").classList.add("hidden");
+  let panelClose = null;
+  const closePanel = () => {
+    $("panel-modal").classList.add("hidden");
+    if (panelClose) { const f = panelClose; panelClose = null; f(); }
+  };
+  // 遊戲介紹：第一次開始遊戲時自動跳出，之後在設定裡打開
+  function openGuide() {
+    const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+    openPanel("遊戲介紹", `<div class="guide">${S.guide.map(([h, t]) => `<h3>${h}</h3><p>${esc(t)}</p>`).join("")}</div>`);
+    $("panel").scrollTop = 0;
+    return new Promise(res => { panelClose = res; });
+  }
+  const guideSeen = () => { try { return localStorage.getItem("louke_guide") === "seen"; } catch (e) { return true; } };
+  const markGuide = () => { try { localStorage.setItem("louke_guide", "seen"); } catch (e) {} };
   $("btn-panel-close").addEventListener("click", closePanel);
 
   const seal = (text, bad) => `<div class="seal${bad ? " bad" : ""}">${text.replace("\n", "<br>")}</div>`;
@@ -674,6 +687,8 @@
       G.carve = null;
     }
     if (G.silentSwap) { lines.push(G.silentSwap); G.silentSwap = null; G.sanity -= 5; }
+    // 進行中的託付：要找的人已經不在（也不會回來），這條託付就辦不成了
+    questLostCheck().forEach(t => lines.push(t));
 
     G.refusedLast.forEach(p => {
       const d = S.people[p.id];
@@ -1262,9 +1277,34 @@
       if (owner.hurt) return false;
       if (q.id === "afu" && G.lovers.includes("yagu")) return false;
       if (!step.at.includes(target)) return false;
-      if (st.step === 0) return owner.status === "in" && owner.affection >= (step.minAff || 0);
+      if (st.step === 0) return owner.status === "in" && owner.affection >= (step.minAff || 0) && questReady(q);
       return true;
     });
+  }
+  // 支線開頭前先確認：後面每一步要找的人，樓裡至少都有一個在（另可用 needs 指定額外需要的人）
+  function questReady(q) {
+    const groups = q.steps.slice(1).map(s => s.at).filter(g => !g.some(t => t.startsWith("loc:"))).map(g => g.slice());
+    (q.needs || []).forEach(id => groups.push([id]));
+    return groups.every(g => g.some(id => alive(P(id))));
+  }
+  // 人還在樓裡，或離開了但之後還會回來，都算「還等得到」
+  const reachable = p => alive(p) || (p && (p.status === "out" || (["gone", "refused"].includes(p.status) && p.returnNight > G.night)));
+  function questLostCheck() {
+    const out = [];
+    S.quests.forEach(q => {
+      const st = qs(q.id);
+      if (st.done || st.broken || st.step === 0) return;
+      const owner = P(q.owner);
+      const groups = q.steps.slice(st.step).map(s => s.at).filter(g => !g.some(t => t.startsWith("loc:")));
+      (q.needs || []).forEach(id => groups.push([id]));
+      const missing = groups.find(g => !g.some(id => reachable(P(id))));
+      if (reachable(owner) && !missing) return;
+      st.broken = true;
+      const x = reachable(owner) ? missing[0] : q.owner;
+      const cn = id => S.people[id].callName || nm(id);
+      out.push(S.questLost.replace(/\{t\}/g, q.title).replace(/\{n\}/g, cn(q.owner)).replace(/\{x\}/g, cn(x)));
+    });
+    return out;
   }
   function questButtons(target) {
     return questsAt(target).map(q => {
@@ -1660,6 +1700,7 @@
     openPanel("設　定", `<div class="settings">
         ${inGame ? `<button data-act="save">存　檔</button>` : ""}
         <button data-act="load">讀取存檔</button>
+        <button data-act="guide">遊戲介紹</button>
         ${slider("music", "音樂音量")}${slider("sfx", "音效音量")}
         <label class="toggle"><input type="checkbox" data-hint ${mapHints() ? "checked" : ""}><span>地圖提示</span><small>在地圖上標出預告目標、可推進的託付、有人在談事情的地點（密函的可能位置一定會顯示）</small></label>
         ${inGame ? `<button data-act="title" class="danger">回到主畫面</button>` : ""}
@@ -1674,6 +1715,7 @@
       b.querySelectorAll("button[data-act]").forEach(x => x.addEventListener("click", async () => {
         const a = x.dataset.act;
         if (a === "save") { closePanel(); await manualSave(); }
+        if (a === "guide") { closePanel(); await openGuide(); openSettings(); }
         if (a === "load") {
           if (inGame && !(await confirmBox("讀取存檔？\n目前沒有存檔的進度會遺失。", "讀取"))) return;
           openLoadPanel();
@@ -2502,13 +2544,15 @@
     await startNight();
   }
 
-  window.__debug = { get G() { return G; }, ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight() };
+  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight() };
 
   setScene("title.jpg");
   $("btn-load").disabled = !hasAnySave();
   $("btn-start").addEventListener("click", async () => {
     if (hasAnySave() && !(await confirmBox("開始新的遊戲？\n存檔不會被刪除，但自動存檔會被新進度覆蓋。", "開始"))) return;
-    SFX.init(); $("title-screen").classList.add("hidden"); begin();
+    SFX.init();
+    if (!guideSeen()) { markGuide(); await openGuide(); }
+    $("title-screen").classList.add("hidden"); begin();
   });
   $("btn-load").addEventListener("click", openLoadPanel);
   $("title-screen").addEventListener("click", () => SFX.init());   // 瀏覽器規定：點過畫面之後才能出聲
