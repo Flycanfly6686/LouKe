@@ -2,6 +2,7 @@
 
     python build_game.py            # 全部重建
     python build_game.py --debug    # 另存標出眼睛位置的檢查圖到 game/assets/_debug/
+    python build_game.py --only=passer_m,passer_f   # 只重建指定角色（其他圖片不動，合併進 data.js）
 
 有正式立繪的角色：
     AI底圖/<資料夾>/<資料夾>_real、_fake（.jpg/.png）
@@ -42,6 +43,14 @@ CHARS = {
     "afu":    {"dir": "char_afu",    "flip": False, "eyes": [(653, 180), (723, 180)], "ph": "boy",     "hands": "afu"},
     "qin":    {"dir": "char_qin",    "flip": False, "eyes": [(668, 173), (733, 173)], "ph": "stout",   "hands": "qin"},
     "yagu":   {"dir": "char_yagu",   "flip": False, "eyes": [(653, 180), (720, 180)], "ph": "plain_f", "hands": "yagu"},
+    # v0.8.5 王嫂（梁長生的女兒）：手部還沒切好時先借秀娘的手
+    # collar：另外產生一張「水平翻轉的真人版」叩門圖（衣襟變成左衽＝壽衣），給畫皮王嫂用
+    "wang":   {"dir": "char_wang",   "flip": False, "eyes": [(658, 175), (717, 175)], "ph": "plain_f", "hands": "wang", "hands_fallback": "mother", "collar": True},
+    # v0.8.4 過客：路人臉，男女各一套，名字由遊戲隨機產生、重複使用
+    # 還沒有立繪時用剪影；手部還沒切好時，先借用 hands_fallback 的手
+    "passer_m": {"dir": "char_passer_m", "flip": False, "eyes": [(663, 184), (717, 184)], "ph": "plain",   "hands": "passer_m", "hands_fallback": "chen"},
+    "passer_f": {"dir": "char_passer_f", "flip": False, "eyes": [(664, 176), (716, 176)], "ph": "plain_f", "hands": "passer_f", "hands_fallback": "mother"},
+    "passer_fy": {"dir": "char_passer_fy", "flip": False, "eyes": [(659, 182), (720, 182)], "ph": "plain_f", "hands": "passer_fy", "hands_fallback": "mother"},   # 年輕的女過客
 }
 
 # 白天地圖的地點背景：檔名 → 來源（AI底圖/background/ 的檔名；或從現有圖裁切的暫代）
@@ -167,6 +176,43 @@ def build_locations():
         yield loc, placeholder
 
 
+def hands_ready(set_id):
+    d = char_dir(CHARS[set_id]["dir"])
+    return len(glob.glob(os.path.join(d, "hands", f"{CHARS[set_id]['dir']}_hands_*.png"))) == 6
+
+
+def build_only(ids):
+    """只重建指定角色，合併進現有的 data.js（避免整批圖片被重新壓縮）。"""
+    path = os.path.join(OUT, "data.js")
+    txt = open(path, encoding="utf-8").read()
+    data = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
+    bg_night = load("background/background 2.jpg")
+    for cid in ids:
+        cfg = CHARS[cid]
+        raw_real, raw_fake, has_art, eyes_src = load_char(cid, cfg)
+        prep = (lambda im: ImageOps.mirror(im)) if (cfg["flip"] and has_art) else (lambda im: im)
+        real, fake = cutout(prep(raw_real)), cutout(prep(raw_fake))
+        figure_png(real, cid)
+        figure_png(fake, f"{cid}_fake", palette="血")
+        eyes = eyes_in_scene(raw_real.width, eyes_src, cfg["flip"] and has_art, real.info["offset"], real.size)
+        save_jpg(process(street_scene(bg_night, real), "青"), f"street_{cid}_real.jpg")
+        save_jpg(process(street_scene(bg_night, fake), "青"), f"street_{cid}_fake.jpg")
+        save_jpg(process(door_scene(bg_night, fake), "血"), f"event_{cid}.jpg")
+        if cfg.get("collar") and has_art:
+            save_jpg(process(street_scene(bg_night, cutout(ImageOps.mirror(raw_real))), "青"), f"street_{cid}_collar.jpg")
+        hands = cfg["hands"]
+        if hands_ready(hands):
+            build_hands(hands)
+        else:
+            hands = cfg.get("hands_fallback", hands)
+        data["chars"][cid] = {"art": has_art, "eyes": eyes, "hands": hands}
+        print("ok", cid, "正式立繪" if has_art else "剪影暫代", "手：" + hands)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("// 由 tools/build_game.py 自動產生，請勿手動修改\n")
+        f.write("window.ASSET_DATA = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n")
+    print("done（只重建：" + "、".join(ids) + "）")
+
+
 def main(debug=False):
     os.makedirs(OUT, exist_ok=True)
     if debug:
@@ -178,6 +224,8 @@ def main(debug=False):
     hand_sets = set()
     for cid, cfg in CHARS.items():
         raw_real, raw_fake, has_art, eyes_src = load_char(cid, cfg)
+        if cid.startswith("passer_"):
+            continue                                  # 過客用 --only 另外建
         if not has_art and "--placeholders" not in sys.argv:
             print("略過（還沒有立繪）", cid)      # 沒有立繪的角色先不放進遊戲
             continue
@@ -193,8 +241,11 @@ def main(debug=False):
             save_jpg(street_real, f"street_{cid}_real.jpg")
             save_jpg(process(street_scene(bg_night, fake), "青"), f"street_{cid}_fake.jpg")
             save_jpg(process(door_scene(bg_night, fake), "血"), f"event_{cid}.jpg")
-            entry.update(eyes=eyes, hands=cfg["hands"])
-            hand_sets.add(cfg["hands"])
+            if cfg.get("collar") and has_art:
+                save_jpg(process(street_scene(bg_night, cutout(ImageOps.mirror(raw_real))), "青"), f"street_{cid}_collar.jpg")
+            hands = cfg["hands"] if hands_ready(cfg["hands"]) else cfg.get("hands_fallback", cfg["hands"])
+            entry.update(eyes=eyes, hands=hands)
+            hand_sets.add(hands)
             if debug:
                 dbg = street_real.copy()
                 dr = ImageDraw.Draw(dbg)
@@ -232,4 +283,8 @@ def main(debug=False):
 
 
 if __name__ == "__main__":
-    main(debug="--debug" in sys.argv)
+    only = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")]
+    if only:
+        build_only([x for x in only[0].split(",") if x])
+    else:
+        main(debug="--debug" in sys.argv)

@@ -105,13 +105,16 @@ def main():
     os.makedirs(test_dir, exist_ok=True)
 
     sheet = Image.open(find_image(src_dir, f"{char}_finger"))
-    hands = extract_hands(sheet)
-    # 每隻手的拇指方向：讀 <角色>_hands.json，沒有就預設全部在左
+    # <角色>_hands.json（可省略）：
+    #   thumb：每隻手的拇指方向，預設全部在左
+    #   white：亮度高於這個值就當成白底（預設 225）；膚色很淺、手被切掉一半時調高，例如 245
     cfg_path = os.path.join(src_dir, f"{char}_hands.json")
-    thumb_sides = ["L"] * len(hands)
+    cfg = {}
     if os.path.exists(cfg_path):
         with open(cfg_path, encoding="utf-8") as f:
-            thumb_sides = json.load(f)["thumb"]
+            cfg = json.load(f)
+    hands = extract_hands(sheet, white=cfg.get("white", 225))
+    thumb_sides = cfg.get("thumb", ["L"] * len(hands))
     # 所有手用同一個縮放比例，保留「手指過長」等相對大小差異
     scale = (CANVAS[1] * 0.80) / max(h.height for h in hands)  # 特寫尺寸；留邊給魚眼變形，避免指尖被切掉
     bg = closeup_bg(char)

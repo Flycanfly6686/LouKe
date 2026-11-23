@@ -238,6 +238,62 @@ window.ASSET_DATA = {
         ]
       ],
       "hands": "yagu"
+    },
+    "passer_m": {
+      "art": true,
+      "eyes": [
+        [
+          613.8,
+          179.6
+        ],
+        [
+          665.2,
+          179.6
+        ]
+      ],
+      "hands": "passer_m"
+    },
+    "passer_f": {
+      "art": true,
+      "eyes": [
+        [
+          613.5,
+          177.2
+        ],
+        [
+          662.6,
+          177.2
+        ]
+      ],
+      "hands": "passer_f"
+    },
+    "wang": {
+      "art": true,
+      "eyes": [
+        [
+          598.8,
+          175.2
+        ],
+        [
+          654.7,
+          175.3
+        ]
+      ],
+      "hands": "wang"
+    },
+    "passer_fy": {
+      "art": true,
+      "eyes": [
+        [
+          608.9,
+          183.4
+        ],
+        [
+          666.3,
+          183.4
+        ]
+      ],
+      "hands": "passer_fy"
     }
   },
   "locations": {

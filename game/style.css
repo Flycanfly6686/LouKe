@@ -281,3 +281,41 @@ button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(-
 .guide h3 { margin: 1em 0 .3em; color: #e6f7f2; letter-spacing: .2em; border-bottom: 1px solid var(--teal-line); padding-bottom: .2em; }
 .guide h3:first-child { margin-top: 0; }
 .guide p { margin: 0; color: #c9ddd8; }
+
+/* 新手提示 */
+#coach { position: fixed; z-index: 60; max-width: 22em; background: rgba(8, 26, 24, .96); border: 1px solid var(--teal); box-shadow: 0 0 18px rgba(0, 0, 0, .7); padding: .7em .9em; color: #e6f7f2; line-height: 1.6; display: none; }
+#coach.on { display: block; }
+#coach p { margin: 0 0 .6em; }
+#coach .coach-row { display: flex; justify-content: flex-end; gap: .6em; }
+#coach button { font-size: .9em; padding: .25em .8em; color: var(--teal); background: rgba(10, 40, 36, .6); border: 1px solid var(--teal-line); cursor: pointer; }
+#coach button[data-c=skip] { color: #8aa5a0; border-color: transparent; background: none; }
+.coach-glow { outline: 2px solid #f2d27a !important; outline-offset: 3px; animation: coachPulse 1.2s ease-in-out infinite; }
+@keyframes coachPulse { 50% { outline-color: rgba(242, 210, 122, .25); } }
+
+/* 圖鑑：結局樹 */
+.etree, .etree ul { list-style: none; margin: 0; padding: 0; }
+.etree ul { margin-left: .7em; padding-left: 1.1em; border-left: 1px solid var(--teal-line); }
+.etree li { position: relative; margin: .45em 0; }
+.etree ul > li::before { content: ""; position: absolute; left: -1.1em; top: .8em; width: .9em; border-top: 1px solid var(--teal-line); }
+.etree .bl { display: inline-block; color: #9fc9c0; letter-spacing: .15em; font-size: .95em; }
+.etree .root > .bl { color: #e6f7f2; }
+.etree .leaf { padding: .35em .6em; background: rgba(10, 40, 36, .35); border: 1px solid rgba(80, 140, 130, .25); }
+.etree .leaf.seen { border-color: var(--teal-line); }
+.etree .leaf .nm { display: block; letter-spacing: .3em; color: #7d918d; }
+.etree .leaf .nm.gold { color: #f2d27a; }
+.etree .leaf .nm.red { color: #f0a49a; }
+.etree .leaf .cond { display: block; font-size: .88em; color: #b9cfca; }
+.etree .leaf .ds { display: block; font-size: .85em; color: #8fa8a2; margin-top: .2em; }
+
+/* 霜渡鎮地圖上的地點：疊在地圖畫好的直式地名上，平常看不見；滑鼠移上去，地名後面透出一團暖光 */
+.town-spot { position: absolute; transform: translate(-50%, -50%); width: 6%; height: 17%; pointer-events: auto; cursor: pointer; padding: 0;
+  font-size: 0; color: transparent; border: none; outline: none; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 214, 130, .6) 0%, rgba(255, 190, 90, .28) 45%, transparent 72%);
+  opacity: 0; transition: opacity .25s; mix-blend-mode: screen; }
+.town-spot:hover, .town-spot:focus-visible { opacity: 1; }
+#figures .fig.dog { bottom: 25%; }
+
+/* 主線：關於自己的疑點 */
+#toast .truth { color: #f2d27a; }
+#figures .fig.self img { filter: brightness(0) contrast(1.2); opacity: .85; }
+#figures .fig.self .tag { color: #c9c9c9; }

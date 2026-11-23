@@ -12,7 +12,7 @@
    - Midjourney：先產真人版，再用 `--cref <真人版圖片網址>` 產偽人版，或直接用 Vary (Region) 局部重繪臉部
    - Stable Diffusion：固定 seed，或用 img2img 加 inpaint 只重繪臉和手
    - 中文工具：使用「參考圖」或「局部重繪」功能
-4. 產好的圖放進 `測試用圖片/AI底圖/`，檔名照下表的「檔名」欄。
+4. 產好的圖放進 `測試用圖片/AI底圖/`：角色放 `NPC/char_<id>/char_<id>_real.jpg`（還有 `_fake`、`_finger`），鎮上的人放 `NPC/鎮上NPC/char_<id>.jpg`，背景放 `background/`。第 1–8 位角色的檔名欄是早期寫法，實際也照這個資料夾規則放。
 
 ### 尺寸
 | 用途 | 比例 | Midjourney 參數 |
@@ -66,7 +66,7 @@ anime, cartoon, cute, colorful, bright, modern clothing, Japanese kimono, Korean
 窗外版用 `--ar 4:3`（隔著木窗格、半身、雨夜），立繪版用 `--ar 2:3`（全身、室內燭光）。
 
 ### 1. 熟客 老周（賣炭的）
-- 檔名：`char_zhou_real.png` / `char_zhou_fake.png`
+- 檔名：`NPC/char_zhou/char_zhou_real.jpg`、`char_zhou_fake.jpg`、`char_zhou_finger.jpg`
 
 **英文**
 ```
@@ -83,7 +83,7 @@ middle-aged charcoal seller, 42 years old, square face, short beard, mole on lef
 > 痣的位置換邊，剛好對應路引上的「左頰有痣」，玩家可以拿路引比對。
 
 ### 2. 抱孩子的婦人
-- 檔名：`char_mother_real.png` / `char_mother_fake.png`
+- 檔名：`NPC/char_mother/char_mother_real.jpg`、`char_mother_fake.jpg`、`char_mother_finger.jpg`
 
 **英文**
 ```
@@ -98,7 +98,7 @@ young peasant woman, late 20s, thin and pale, headscarf, coarse cotton clothes, 
 偽人版加上：`懷中嬰兒完全不動、臉藏在布裡，婦人的眼神過於平靜，抓著布的手指過長`
 
 ### 3. 說書人 柳先生
-- 檔名：`char_liu_real.png` / `char_liu_fake.png`
+- 檔名：`NPC/char_liu/char_liu_real.jpg`、`char_liu_fake.jpg`、`char_liu_finger.jpg`
 
 **英文**
 ```
@@ -113,7 +113,7 @@ thin elderly storyteller, 60s, long grey beard, scholar's robe faded and patched
 偽人版加上：`臉皮像薄紙繃在頭骨上，頭歪的角度不對，嘴巴停在說話中途`
 
 ### 4. 捕快 韓九
-- 檔名：`char_han_real.png` / `char_han_fake.png`
+- 檔名：`NPC/char_han/char_han_real.jpg`、`char_han_fake.jpg`、`char_han_finger.jpg`
 
 **英文**
 ```
@@ -128,7 +128,7 @@ rugged constable, 35 years old, scar across eyebrow, black official cap, dark un
 偽人版加上：`下顎與脖子有淡淡縫線，手提燈籠，但臉沒有被燈光照亮`
 
 ### 5. 遊方郎中
-- 檔名：`char_doctor_real.png` / `char_doctor_fake.png`
+- 檔名：`NPC/char_doctor/char_doctor_real.jpg`、`char_doctor_fake.jpg`、`char_doctor_finger.jpg`
 
 **英文**
 ```
@@ -143,7 +143,7 @@ wandering herbal doctor, 50s, gaunt face, cloth headwrap, carrying a wooden medi
 偽人版加上：`笑容略寬，牙齒過於整齊，一隻眼睛比另一隻略高`
 
 ### 6. 琵琶女 蘇娘（逃出來的樂伎）
-- 檔名：`char_su_real.png` / `char_su_fake.png`
+- 檔名：`NPC/char_su/char_su_real.jpg`、`char_su_fake.jpg`、`char_su_finger.jpg`
 
 **英文**
 ```
@@ -159,8 +159,10 @@ young court musician woman, 24 years old, delicate face, red plum-blossom huadia
 
 > 她沒有路引，只有一紙賣身契。收留她等於收留逃奴，所以這一關除了辨認偽人，還要做道德選擇。
 
-### 7. 尋夫的軍嫂 王氏
-- 檔名：`char_wang_real.png` / `char_wang_fake.png`
+### 7. 王嫂（梁歸娘，梁長生的女兒）✅ v0.8.5 已完成
+- 檔名：`NPC/char_wang/char_wang_real.jpg`、`char_wang_fake.jpg`、`char_wang_finger.jpg`
+- 原本設定是「尋夫的軍嫂王氏」，v0.8.5 改成**梁長生的女兒**（夫家姓王，人稱王嫂），來霜渡找失蹤二十年的爹。
+- 叩門時的「左衽」破綻不用另外畫：建置工具會把真人版**水平翻轉**，自動做出 `street_wang_collar.jpg`。偽人版（`_fake`）只用在現形、真相簿等畫面。
 
 **英文**
 ```
@@ -174,12 +176,12 @@ weathered woman in her mid 30s, sunburnt face, hair tied with a plain wooden pin
 ```
 偽人版：改成 `衣襟左衽，如同壽衣`，再加 `頭歪的角度有點不對`
 
-> 活人穿衣右衽，只有壽衣是左衽。可以讓秦嬸或柳先生在前面的劇情提一句，當作伏筆。
+> 活人穿衣右衽，只有壽衣是左衽。遊戲裡由秦嬸在閒聊時提一句當作伏筆。
 > AI 很難穩定畫對左右衽，建議把真人版**水平翻轉**來做偽人版，再局部重繪臉部；翻轉前先確認畫面裡沒有文字。
 > 她會請玩家幫忙讀家書。偽人版的家書是空白的，或者寫著玩家的名字。
 
 ### 8. 接生婆 錢婆婆
-- 檔名：`char_qian_real.png` / `char_qian_fake.png`
+- 檔名：`NPC/char_qian/char_qian_real.jpg`、`char_qian_fake.jpg`、`char_qian_finger.jpg`
 
 **英文**
 ```
@@ -196,7 +198,7 @@ elderly midwife, 65 years old, deeply wrinkled face, sharp shrewd eyes, grey hai
 > 跟「抱孩子的婦人」有關：如果玩家先前放了那位婦人進門，錢婆婆會說「那家的孩子……三天前是我親手包起來埋的」，推翻玩家之前的判斷。
 
 ### 9. 女鏢師 沈霜
-- 檔名：`char_shen/char_shen_real.jpg`、`char_shen_fake.jpg`、`char_shen_finger.jpg`
+- 檔名：`NPC/char_shen/char_shen_real.jpg`、`char_shen_fake.jpg`、`char_shen_finger.jpg`
 - 構圖：**跟其他角色一樣用 16:9 橫圖、白底、人物置中、膝上到全身、正面直視**，眼睛大約在畫面上方 1/4 處。這樣套進遊戲時大小一致，眼睛特效也比較好對位。
 
 **角色介紹**
@@ -518,17 +520,19 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
  葉小蟬 ──(她繡的嫁衣)── 蘇姑娘
 ```
 
-### 16. 客棧夥伴（只需要真人版，後期劇情再做偽人版）
+### 16. 客棧夥伴（✅ 真人、偽人、手都已完成）
 
 | 角色 | 檔名 | 英文重點 | 中文重點 |
 |---|---|---|---|
-| 店小二 阿福 | `char_afu.png` | `15-year-old inn servant boy, towel over shoulder, bright cheerful grin, short topknot` | 十五歲的店小二，肩上搭毛巾，開朗的笑容，短髮髻 |
-| 廚娘 秦嬸 | `char_qin.png` | `stout widow cook in her 50s, apron, holding a cleaver and garlic, stern but caring face, kitchen steam` | 五十多歲的胖寡婦廚娘，圍裙，手拿菜刀和大蒜，嚴厲中帶關心，廚房蒸氣 |
-| 啞姑 | `char_yagu.png` | `mute young woman, 18, plain grey clothes, hair loosely tied, staring directly at the viewer, holding a charcoal stick and a scrap of paper` | 十八歲的啞女，樸素灰衣，頭髮隨意綁起，直直盯著觀看者，手持炭筆和一張紙片 |
+| 店小二 阿福 | `NPC/char_afu/char_afu_real.jpg`（＋`_fake`、`_finger`） | `15-year-old inn servant boy, towel over shoulder, bright cheerful grin, short topknot` | 十五歲的店小二，肩上搭毛巾，開朗的笑容，短髮髻 |
+| 廚娘 秦嬸 | `NPC/char_qin/char_qin_real.jpg`（＋`_fake`、`_finger`） | `stout widow cook in her 50s, apron, holding a cleaver and garlic, stern but caring face, kitchen steam` | 五十多歲的胖寡婦廚娘，圍裙，手拿菜刀和大蒜，嚴厲中帶關心，廚房蒸氣 |
+| 啞姑 | `NPC/char_yagu/char_yagu_real.jpg`（＋`_fake`、`_finger`） | `mute young woman, 18, plain grey clothes, hair loosely tied, staring directly at the viewer, holding a charcoal stick and a scrap of paper` | 十八歲的啞女，樸素灰衣，頭髮隨意綁起，直直盯著觀看者，手持炭筆和一張紙片 |
 
 ---
 
 ## 四、場景背景（`--ar 16:9`，不要有人物）
+
+> 這張表是早期提案，檔名沒有被程式使用。實際的背景放在 `background/`，檔名見 `tools/build_game.py` 的 `LOCATIONS`（客棧_大廳.png、櫃台.jpg、二樓走廊.jpg、後院.jpg、柴房.jpg、客房_1～3.png、客棧_廚房.png）和 `tools/build_town.py` 的 `PLACES`。
 
 | 檔名 | 英文 | 中文 |
 |---|---|---|
@@ -542,6 +546,8 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 ---
 
 ## 五、物品特寫（`--ar 1:1`，桌面俯拍）
+
+> 目前遊戲裡道具只用文字，這些物品圖**沒有被使用**，不需要產。
 
 | 檔名 | 英文 | 中文 |
 |---|---|---|
@@ -559,13 +565,237 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 
 ```bash
 # 角色、窗外：青色調
-python tools/style_filter.py 測試用圖片/AI底圖/char_zhou_fake.png 輸出.png --palette 青
+python tools/style_filter.py 測試用圖片/AI底圖/NPC/char_zhou/char_zhou_fake.jpg 輸出.png --palette 青
 
 # 室內場景：燭火色調
-python tools/style_filter.py 測試用圖片/AI底圖/bg_hall.png 輸出.png --palette 燭
+python tools/style_filter.py 測試用圖片/AI底圖/background/客棧_大廳.png 輸出.png --palette 燭
 
 # 標題畫面
 python tools/style_filter.py 底圖.png title.png --palette 青 --title 樓客 --title-x 1000 --title-y 90 --title-size 230
 ```
 
 色調建議：**門外＝青**（冷、雨、陌生），**門內＝燭**（暖、但隨時會壞掉），**異常事件和偽人揭露＝血**。用顏色告訴玩家現在在哪一邊。
+
+---
+
+## 七、v0.8 新增：鎮上的人、黑子、鎮上地點
+
+> v0.8 會加入「白天外出到霜渡鎮」和掌櫃過去的完整主線。以下是需要的新圖（劇情畫面不做；主線結局插圖選做，見 §23）。
+> **風格前綴、負面提示詞都和前面相同**，記得加在每一條最前面／填進 negative。
+
+### 檔案放哪裡
+| 類別 | 放在 | 構圖 |
+|---|---|---|
+| 鎮上的人 | `NPC/鎮上NPC/char_<id>.jpg` | 跟其他角色一樣：**16:9 橫圖、白底、人物置中、膝上到全身、正面直視** |
+| 黑子 | `NPC/鎮上NPC/char_heizi.jpg` | 同上，白底 |
+| 鎮上地點 | `background/` | 16:9，**不要有人物** |
+
+> 鎮上的人**不會來叩門、不用盤查**，所以只要真人版，**不用偽人版、也不用手部素材表**。
+
+---
+
+### 17. 縣衙文書 鄒主簿
+- 檔名：`NPC/鎮上NPC/char_zou.jpg`
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 鄒守拙，人稱「鄒主簿」，六十歲 |
+| 身分 | 縣衙管戶籍的老文書，三十年沒升過官 |
+| 外貌 | 瘦高、背有點彎，戴著舊幞頭，鼻樑上架著一片水晶鏡片（用繩子綁在耳後），袖口沾滿墨，手裡抱著一疊發黃的戶籍冊 |
+| 個性 | 一板一眼、愛抱怨、怕事，但對「冊子上的字」有近乎偏執的堅持 |
+| 玩法 | 花錢請他查戶籍，比對某位客人的路引真假 |
+| 主線 | 翻到掌櫃的戶籍：「伙房某某，二十年前冬，凍斃於推車上，銷籍。」他推了推鏡片：「……你是誰？」 |
+
+**英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, knee-up front view, centered, old Chinese county clerk, 60 years old, tall thin and slightly stooped, worn black futou cap, a single round crystal lens tied in front of one eye with a string, faded grey official robe with ink-stained sleeves, hugging a thick stack of yellowed household register books, tired suspicious squint, looking straight at the viewer, Five Dynasties period northern China
+```
+**中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面膝上構圖，人物置中，年老的縣衙文書，六十歲，瘦高微駝，戴著舊黑色幞頭，一隻眼前用細繩綁著一片圓形水晶鏡片，褪色灰色官袍，袖口沾滿墨跡，懷裡抱著一大疊發黃的戶籍冊，疲倦又多疑地瞇眼，直視觀看者，五代十國北方
+```
+
+---
+
+### 18. 貨郎 小七
+- 檔名：`NPC/鎮上NPC/char_xiaoqi.jpg`
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 小七，二十出頭，沒人知道他姓什麼 |
+| 身分 | 挑著貨擔走南闖北的貨郎，什麼都賣，什麼都打聽得到 |
+| 外貌 | 精瘦、笑嘻嘻，頭上綁著布巾，肩上挑一根扁擔，兩頭的貨箱掛滿小鏡子、銅鈴、香包、針線；腰間掛一面撥浪鼓 |
+| 個性 | 嘴甜、愛講價、消息靈通；說話時眼睛一直在看你身上有什麼值錢的東西 |
+| 玩法 | 市集裡賣銅鏡、香灰等稀有道具；花錢打聽「誰坐船來過霜渡」 |
+| 主線 | 他一直在找一面「照不出人的鏡子」。後來才知道，委託他的人沒有臉 |
+
+**英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, knee-up front view, centered, young Chinese street peddler in his early 20s, wiry and cheerful, cloth headband, carrying a bamboo shoulder pole with two wooden goods boxes, many small bronze mirrors, little bells, scent pouches and thread hanging from the boxes, a pellet drum hanging at his waist, sly friendly grin, eyes glancing at the viewer's belongings, Five Dynasties period northern China
+```
+**中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面膝上構圖，人物置中，二十出頭的年輕貨郎，精瘦愛笑，頭綁布巾，肩挑竹扁擔，兩頭各一個木貨箱，箱子上掛滿小銅鏡、小鈴鐺、香包和針線，腰間掛著撥浪鼓，狡猾又親切的笑容，眼睛瞄著觀看者身上的東西，五代十國北方
+```
+
+---
+
+### 19. 城隍廟廟祝 老溫
+- 檔名：`NPC/鎮上NPC/char_wen.jpg`
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 溫伯，人稱「老溫」，七十歲 |
+| 身分 | 看守城隍廟四十年的廟祝 |
+| 外貌 | 矮胖、光頭、慈眉善目，穿著洗白的褐色長衫，手裡捧著籤筒，脖子掛一串木珠；身上總有香灰 |
+| 個性 | 說話慢、愛打禪機，很少直接回答問題 |
+| 玩法 | 求籤（隨機提示或壞兆頭）；花錢上香補心神 |
+| 主線 | 不管你怎麼搖，掉出來的永遠是同一支籤：「此身非我有」。他看著那支籤，很久沒說話 |
+
+**英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, knee-up front view, centered, elderly Chinese temple keeper, 70 years old, short and plump, shaved head, kind drooping eyebrows, faded brown long robe dusted with incense ash, wooden prayer beads around his neck, holding a bamboo fortune stick cylinder with both hands, calm knowing half-smile, looking straight at the viewer, Five Dynasties period northern China
+```
+**中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面膝上構圖，人物置中，年邁的城隍廟廟祝，七十歲，矮胖光頭，慈祥下垂的眉毛，洗到褪色的褐色長衫上沾著香灰，脖子掛著木念珠，雙手捧著竹籤筒，平靜而意味深長的淺笑，直視觀看者，五代十國北方
+```
+
+---
+
+### 20. 亂葬崗守墓人 孟婆子
+- 檔名：`NPC/鎮上NPC/char_meng.jpg`
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 孟氏，人稱「孟婆子」，六十五歲 |
+| 身分 | 住在亂葬崗邊的草棚裡，替無主的屍首挖坑、立木牌 |
+| 外貌 | 瘦小、皮膚黝黑粗糙，頭上包著破頭巾，披著蓑衣，拄著一把鐵鍬；腰間掛著一串寫了名字的小木牌 |
+| 個性 | 沉默寡言、不怕死人只怕活人；記得每一個她埋過的人的臉 |
+| 玩法 | 在亂葬崗挖線索；主線的關鍵證人 |
+| 主線 | **二十年前親手埋了真正的伙夫。**第一次見到你，她丟下鐵鍬跪在泥裡：「……你不是已經埋了嗎？」 |
+
+**英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, knee-up front view, centered, old Chinese gravedigger woman, 65 years old, small and thin, dark weathered skin, tattered cloth head wrap, straw rain cape over her shoulders, leaning on an iron shovel, a string of small wooden name tablets hanging from her belt, mud on her hands and hem, wary hollow stare, looking straight at the viewer, Five Dynasties period northern China
+```
+**中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面膝上構圖，人物置中，年老的守墓婦人，六十五歲，瘦小，皮膚黝黑粗糙，包著破舊頭巾，肩披蓑衣，拄著一把鐵鍬，腰間掛著一串寫了名字的小木牌，手上和衣襬沾滿泥，警戒又空洞的眼神，直視觀看者，五代十國北方
+```
+
+---
+
+### 21. 看門狗 黑子
+- 檔名：`NPC/鎮上NPC/char_heizi.jpg`（死去版不需要：牠死了就不再出現）
+
+| 項目 | 內容 |
+|---|---|
+| 名字 | 黑子 |
+| 外貌 | 中型土狗，全身黑毛，只有胸口一撮白毛；一隻耳朵缺了一角，脖子繫著舊麻繩 |
+| 玩法 | 叩門時會對某些人叫（七成準），可以摸摸牠；可能被畫皮毒死 |
+| 主線 | 牠第一次見到掌櫃時也叫了，叫了很久 |
+
+**平常・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body side-front view, centered, medium-sized Chinese village dog, short black fur with a small white patch on the chest, one ear with a torn tip, old hemp rope around the neck, sitting alert, ears up, staring straight at the viewer
+```
+**平常・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正側面全身，置中，中型中華田園犬，黑色短毛，胸口一小撮白毛，一隻耳朵缺了一角，脖子繫著舊麻繩，警覺地坐著，耳朵豎起，直直盯著觀看者
+```
+**死去版（不需要，留作參考）・英文／中文**（同一隻狗，局部重繪）
+```
+英文：the same black dog lying on its side on a wooden floor, eyes closed, a half-eaten rice cake next to its mouth, no blood
+中文：同一隻黑狗側躺在木地板上，眼睛閉著，嘴邊有半塊吃剩的米糕，沒有血
+```
+
+---
+
+### 22. 鎮上地點背景（✅ 已完成）
+已放在 `background/`：`霜渡鎮map.png`（出門時的鎮上地圖）、`市集早上／晚上.png`、`城隍廟早上／晚上.png`、`亂葬崗早上／晚上.png`、`青綠幽影古代縣衙大堂.png`（縣衙只有一張，白天用調亮的版本）。
+
+> 早上版用在白天，晚上版用在「黃昏」（行動點剩 3 點以下）。
+
+### 23. 主線結局插圖（選做，`story/`，16:9）
+主線的四個新結局，結算畫面會用這張圖當背景（沒有圖就維持現在的黑底，不影響遊戲）。
+檔名照下表放進 `AI底圖/story/`（.jpg 或 .png 都可以），再跑 `python tools/build_town.py`。
+
+| 檔名 | 結局 | 英文 | 中文 |
+|---|---|---|---|
+| `end_peel` | 撕下自己的皮 | `an empty innkeeper robe lying on the floor behind an inn counter, a thin pale skin-like paper mask resting on top of it, candle burning out, dawn light through the open door, no people, no gore` | 客棧櫃台後的地上攤著一件空的掌櫃衣袍，上面放著一張薄而蒼白、像人皮的紙面具，蠟燭快燒完，黎明的光從敞開的門照進來，沒有人，不血腥 |
+| `end_result` | 我是你的成果 | `a foggy street lined with many identical inns, in every doorway stands the same smiling innkeeper with the same face, red lanterns, night, eerie` | 霧中街道兩旁是一模一樣的客棧，每一間門口都站著同一個在微笑的掌櫃，同一張臉，紅燈籠，夜晚，詭異 |
+| `end_human` | 我是人 | `back view of a group of people standing together at a river ferry at sunrise, the rain has stopped, a line of wild geese flying overhead, an old two-story inn behind them` | 雨停了的日出渡口，一群人並肩站著的背影，天上飛過一行大雁，身後是一間兩層的老客棧 |
+| `end_give` | 把皮還給梁長生 | `a fresh grave mound under an old locust tree on a hillside graveyard in the rain, a folded robe, a rusty bronze name tag and an old peach-wood handcart in front of the wooden grave tablet, no people` | 雨中山坡墓地，老槐樹下一座新墳，木牌前擺著摺好的衣袍、一塊生鏽的銅腰牌和一輛舊桃木推車，沒有人 |
+
+> 墓牌上不要讓 AI 寫字。其他主線畫面（銅鏡、帳本等）維持不做。
+
+---
+
+### 清單（打勾用）
+- [x] 鎮上的人：鄒主簿、小七、老溫、孟婆子（放在 `NPC/鎮上NPC/char_<id>.jpg`）
+- [x] 黑子（`NPC/鎮上NPC/char_heizi.jpg`；死去版不需要，遊戲裡牠死了就不再出現）
+- [x] 鎮上地點：鎮上地圖、市集、城隍廟、亂葬崗（早晚各一）、縣衙
+
+**§17–22 全部完成。**（§23 結局插圖選做、§24–25 過客待產）
+
+---
+
+## 八、v0.8.4 過客（路人臉，男女各一套，重複使用）
+
+> 過客是夜裡來叩門、**只住一晚**的路人，名字、籍貫、來意由遊戲隨機產生，所以圖要**沒有特色的路人臉**：不要有招牌道具、不要有明顯的職業特徵，讓玩家覺得「每個人都可能是他」。
+> 跟其他客人一樣要盤查，所以每套都要**真人版、偽人版、手部素材表**。偽人版用真人版局部重繪，構圖完全一樣。
+> 風格前綴、負面提示詞照舊。
+
+| 檔名 | 內容 |
+|---|---|
+| `NPC/char_passer_m/char_passer_m_real.jpg`、`_fake.jpg`、`_finger.jpg` | 男過客 |
+| `NPC/char_passer_f/char_passer_f_real.jpg`、`_fake.jpg`、`_finger.jpg` | 女過客 |
+| `NPC/char_passer_fy/char_passer_fy_real.jpg`、`_fake.jpg`、`_finger.jpg` | 年輕的女過客（✅ v0.8.5 追加） |
+
+構圖跟其他角色一樣：**16:9 橫圖、白底、人物置中、膝上到全身、正面直視**。
+
+### 24. 男過客
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, an ordinary Chinese traveler man in his 30s, completely average forgettable face, plain grey-brown hemp robe, straw rain cape over his shoulders, a conical bamboo hat hanging on his back, small cloth bundle tied across his chest, travel-worn muddy boots, tired neutral expression, looking straight at the viewer, Five Dynasties period northern China
+```
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，一個普通的三十多歲旅人男子，平凡到記不住的路人臉，樸素灰褐色麻布長衫，肩披蓑衣，斗笠掛在背後，胸前斜綁一個小布包袱，沾滿泥的舊靴子，疲倦而沒有表情，直視觀看者，五代十國北方
+```
+**偽人版**（用真人版局部重繪臉，挑 1–2 個破綻）
+```
+英文：smile slightly too wide with corners of the mouth pulled up unnaturally, eyes unblinking and set slightly too far apart, faint stitched seam along the jaw
+中文：嘴角被不自然地往上拉、笑容略寬，眼睛不眨、兩眼距離稍寬，下顎有淡淡的縫線
+```
+**手部素材表**
+```
+英文：character sheet of six hands of an ordinary traveler man, back of the hand view, thumb on the left, weathered tanned skin, dirt under the nails, frayed hemp sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration:
+1. one extra knuckle on each finger  2. six fingers  3. black or missing fingernails
+4. abnormally long fingers  5. stitched seams between the fingers  6. normal hand
+中文：普通旅人男子的手部設定表，手背朝上，拇指在左，曬黑粗糙的皮膚，指甲縫有泥，手腕是磨破的麻布袖口，2 排 3 隻，白底墨線插畫：
+1. 每根手指多一節指節　2. 六根手指　3. 指甲發黑或脫落
+4. 手指異常細長　5. 指縫間有縫線　6. 正常的手
+```
+
+### 25. 女過客
+**真人版・英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, full body front view, centered, an ordinary Chinese traveler woman in her late 20s, plain average forgettable face, hair tied in a simple low bun with a cloth headscarf, faded dark blue cotton dress and padded vest, small cloth bundle in her arms, muddy hem, tired cautious expression, looking straight at the viewer, Five Dynasties period northern China
+```
+**真人版・中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面全身，人物置中，一個普通的二十多歲旅人女子，平凡到記不住的路人臉，頭髮挽成簡單的低髻、包著布頭巾，褪色深藍棉布衣裙和夾襖，懷裡抱著一個小布包袱，衣襬沾泥，疲倦而謹慎的表情，直視觀看者，五代十國北方
+```
+**偽人版**
+```
+英文：smile slightly too wide, one eye slightly higher than the other, skin looks like thin paper stretched over the face, head tilted at a slightly wrong angle
+中文：笑容略寬，一隻眼睛比另一隻略高，皮膚像一層薄紙繃在臉上，頭歪的角度有點不對
+```
+**手部素材表**
+```
+英文：character sheet of six hands of an ordinary traveler woman, back of the hand view, thumb on the left, slender but work-roughened fingers, chapped knuckles, faded blue cotton sleeve at the wrist, arranged in 2 rows of 3, white background, ink illustration, 1–6 same as above
+中文：普通旅人女子的手部設定表，手背朝上，拇指在左，細長但因勞動而粗糙的手指，指節乾裂，手腕是褪色的藍布袖口，2 排 3 隻，白底墨線插畫，1–6 同上
+```
+> ✅ 三套都已完成並放進遊戲（男、成年女、年輕女）。女過客隨機用成年或年輕的立繪，路引上的年歲會跟著立繪走。
