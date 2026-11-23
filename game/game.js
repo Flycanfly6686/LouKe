@@ -325,7 +325,8 @@
   const capOf = k => (E.itemCap || {})[k] ?? 99;
   const ruleOf = () => G && G.rule && S.rules.find(r => r.id === G.rule);
   const ruleIs = id => !!G && G.rule === id;
-  const priceOf = k => k === "oil" && ruleIs("fire") ? 40 : S.items[k].price;
+  const priceOf = k => k === "oil" && ruleIs("fire") ? S.items.oil.price * 2 : S.items[k].price;
+  const lampLeft = () => (E.lampPerNight || 1) - ((G.nightUsed || {}).oil || 0);   // 今晚還能舉幾次燈
   const isDusk = () => !!G && G.phase === "day" && G.ap <= S.town.duskAt;
   const dogOk = () => !!G && G.dog && G.dog.alive;
   const usedTonight = k => (G.nightUsed || {})[k];
@@ -462,7 +463,7 @@
       { label: "查看路引", fn: () => openDoc(docHtml(p)) },
       { label: "查看雙手", fn: () => showHands(p) },
       { label: "問話", fn: () => showQuestions(p) },
-      { label: usedTonight("oil") && !p.lamp ? "舉燈照臉（今晚已用過）" : `舉燈照臉（燈油 ${G.items.oil}）`, disabled: p.lamp || G.items.oil <= 0 || usedTonight("oil"), fn: () => useLamp(p) },
+      { label: lampLeft() <= 0 && !p.lamp ? "舉燈照臉（今晚已用完）" : `舉燈照臉（燈油 ${G.items.oil}，今晚還能 ${Math.max(0, lampLeft())} 次）`, disabled: p.lamp || G.items.oil <= 0 || lampLeft() <= 0, fn: () => useLamp(p) },
       { label: usedTonight("salt") && !p.salted ? "奉鹽茶（今晚已用過）" : `奉鹽茶（鹽 ${G.items.salt}）`, disabled: p.salted || G.items.salt <= 0 || usedTonight("salt"), fn: () => useSalt(p) },
       ...(G.items.mirror > 0 || p.mirrored ? [{ label: usedTonight("mirror") && !p.mirrored ? S.mirror.used : S.mirror.label.replace("{c}", G.items.mirror), disabled: p.mirrored || G.items.mirror <= 0 || usedTonight("mirror"), fn: () => useMirror(p) }] : []),
       ...(dogOk() ? [{ label: p.sniffed ? S.dog.done : S.dog.label, disabled: p.sniffed, fn: () => useDog(p) }] : []),
@@ -478,13 +479,38 @@
     setActions(doorActions(p));
     await say("", line || `${name(p)}站在雨裡，等著你開口。`);
   }
+  // 看雙手：畫皮的破綻、或是這個人天生的痕跡（畫皮穿的是同一張皮，痕跡也一樣）
+  const handMark = p => S.handTalk.marks[p.id];
+  function handImg(p) {
+    if (p.fake && p.tell === "hand") return G.tells.hand.id;
+    return handMark(p) ? handMark(p).img : 6;
+  }
+  function handActions(p) {
+    return [
+      { label: p.handAsked ? `${S.handTalk.label}${S.handTalk.asked}` : S.handTalk.label, disabled: p.handAsked, fn: () => askHands(p) },
+      "sep",
+      { label: "收回目光", fn: () => backToDoor(p) }
+    ];
+  }
   async function showHands(p) {
-    const k = p.fake && p.tell === "hand" ? G.tells.hand.id : 6;
     stage.classList.remove("lamp-on"); clearFx();
     stage.classList.add("hands-view");
-    setScene(`hands_${A.chars[p.id].hands}_${k}.jpg`);
-    setActions([{ label: "收回目光", fn: () => backToDoor(p) }]);
+    setScene(`hands_${A.chars[p.id].hands}_${handImg(p)}.jpg`);
+    setActions(handActions(p));
     await say("", `${name(p)}把雙手伸到門前，攤在雨裡給你看。`);
+  }
+  async function askHands(p) {
+    p.handAsked = true;
+    setActions([]);
+    await say("你", "你的手怎麼了？");
+    await sleep(300);
+    const H = S.handTalk, m = handMark(p), showsTell = p.fake && p.tell === "hand";
+    let t;
+    if (m && (!showsTell || G.tells.hand.id === m.tell)) t = p.fake ? m.fake : m.real;   // 天生的痕跡：畫皮學著說，但會錯一點點
+    else if (showsTell) t = H.excuse[G.tells.hand.id];                                    // 露出破綻：硬找理由
+    else t = pick(H.plain);
+    await say(name(p), t.replace(/\{n\}/g, name(p)));
+    setActions(handActions(p));
   }
   function showQuestions(p) {
     const qs = S.people[p.id].questions;
@@ -518,7 +544,7 @@
     ]);
   }
   async function useLamp(p) {
-    G.items.oil--; p.lamp = true; (G.nightUsed = G.nightUsed || {}).oil = true;
+    G.items.oil--; p.lamp = true; G.nightUsed = G.nightUsed || {}; G.nightUsed.oil = (G.nightUsed.oil || 0) + 1;
     SFX.lamp();
     applyLamp(p);
     setActions(doorActions(p));
@@ -717,7 +743,7 @@
     back.forEach(p => {
       if (!arrivals.includes(p)) return;
       p.status = "out"; p.returning = true; p.returnedNight = G.night; p.returnNight = null;
-      p.lamp = false; p.salted = false; p.mirrored = false; p.sniffed = false; p.asked = new Set();
+      p.lamp = false; p.salted = false; p.mirrored = false; p.sniffed = false; p.handAsked = false; p.asked = new Set();
       if (p.returnFake && !p.fake) { makeFake(p); p.replacedNight = G.night; }
       if (p.leftHow === "refused" && !p.fake) p.affection -= 2;   // 還在門外，先不跳提示
     });
