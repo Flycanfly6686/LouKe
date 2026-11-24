@@ -1,11 +1,11 @@
 """單一角色的盤查測試圖：去背、街景合成、真偽對照、門窗事件。
 
     python make_char.py char_mother        # 處理單一角色
-    python make_char.py                    # 處理 AI底圖/ 下所有 char_* 資料夾
+    python make_char.py                    # 處理 素材/ 下所有 char_* 資料夾
 
-輸入：測試用圖片/AI底圖/<角色>/<角色>_real、<角色>_fake（.jpg 或 .png）
-輸出：測試用圖片/AI底圖/<角色>/cut/       去背立繪（遊戲素材）
-      測試用圖片/風格測試/AI/<角色>/       套濾鏡測試圖
+輸入：素材/<角色>/<角色>_real、<角色>_fake（.jpg 或 .png）
+輸出：素材/<角色>/cut/       去背立繪（遊戲素材）
+      暫存/風格測試/AI/<角色>/       套濾鏡測試圖
 """
 import os, sys
 from PIL import ImageOps
@@ -15,7 +15,7 @@ from make_hands import find_image
 from style_filter import process
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEST_ROOT = os.path.join(HERE, "..", "測試用圖片", "風格測試", "AI")
+TEST_ROOT = os.path.join(HERE, "..", "暫存", "風格測試", "AI")
 
 # 需要水平翻轉的角色（例如老周：讓痣落在左頰，對應路引）
 FLIP = {"char_zhou"}

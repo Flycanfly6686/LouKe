@@ -2,7 +2,7 @@
 *.zip
 
 # 可重新產生的中間檔
-測試用圖片/風格測試/
+暫存/
 game/assets/_debug/
 __pycache__/
 *.pyc

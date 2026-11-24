@@ -12,7 +12,7 @@
    - Midjourney：先產真人版，再用 `--cref <真人版圖片網址>` 產偽人版，或直接用 Vary (Region) 局部重繪臉部
    - Stable Diffusion：固定 seed，或用 img2img 加 inpaint 只重繪臉和手
    - 中文工具：使用「參考圖」或「局部重繪」功能
-4. 產好的圖放進 `測試用圖片/AI底圖/`：角色放 `NPC/char_<id>/char_<id>_real.jpg`（還有 `_fake`、`_finger`），鎮上的人放 `NPC/鎮上NPC/char_<id>.jpg`，背景放 `background/`。第 1–8 位角色的檔名欄是早期寫法，實際也照這個資料夾規則放。
+4. 產好的圖放進 `素材/`：角色放 `NPC/char_<id>/char_<id>_real.jpg`（還有 `_fake`、`_finger`），鎮上的人放 `NPC/鎮上NPC/char_<id>.jpg`，背景放 `background/`。第 1–8 位角色的檔名欄是早期寫法，實際也照這個資料夾規則放。
 
 ### 尺寸
 | 用途 | 比例 | Midjourney 參數 |
@@ -557,7 +557,7 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 | `item_ledger.png` | `old thread-bound Chinese ledger book, open, handwritten ink columns, ink stain` | 攤開的舊線裝帳冊，手寫墨字直行，有墨漬 |
 | `item_talisman.png` | `yellow paper talisman with red ink characters, slightly burnt edges` | 黃紙符咒，紅色墨字，邊緣略微燒焦 |
 
-> 路引、帳本這類**需要清楚文字**的物件，AI 寫中文常常出錯，建議沿用程式產生的版本（`測試用圖片/item_lu_yin.png`、`item_ledger.png`），只用 AI 產生背景質感。
+> 路引、帳本這類**需要清楚文字**的物件，AI 寫中文常常出錯，建議沿用程式產生的版本（`素材/_舊測試圖/item_lu_yin.png`、`item_ledger.png`），只用 AI 產生背景質感。
 
 ---
 
@@ -565,10 +565,10 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 
 ```bash
 # 角色、窗外：青色調
-python tools/style_filter.py 測試用圖片/AI底圖/NPC/char_zhou/char_zhou_fake.jpg 輸出.png --palette 青
+python tools/style_filter.py 素材/NPC/char_zhou/char_zhou_fake.jpg 輸出.png --palette 青
 
 # 室內場景：燭火色調
-python tools/style_filter.py 測試用圖片/AI底圖/background/客棧_大廳.png 輸出.png --palette 燭
+python tools/style_filter.py 素材/background/客棧_大廳.png 輸出.png --palette 燭
 
 # 標題畫面
 python tools/style_filter.py 底圖.png title.png --palette 青 --title 樓客 --title-x 1000 --title-y 90 --title-size 230
@@ -717,18 +717,52 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 
 > 早上版用在白天，晚上版用在「黃昏」（行動點剩 3 點以下）。
 
-### 23. 主線結局插圖（選做，`story/`，16:9）
-主線的四個新結局，結算畫面會用這張圖當背景（沒有圖就維持現在的黑底，不影響遊戲）。
-檔名照下表放進 `AI底圖/story/`（.jpg 或 .png 都可以），再跑 `python tools/build_town.py`。
+### 23. 結局插圖（選做，`story/`，16:9）
+結算畫面會用這張圖當背景（沒有圖就維持黑底，不影響遊戲）。18 個結局共用 8 張；修羅場・全走了、情殺維持黑底，修羅場・留下一位用她的戀人 CG（§23-2）。
+檔名照下表放進 `素材/story/`（.jpg 或 .png 都可以），再跑 `python tools/build_town.py`。全部不畫人臉特寫、不血腥，用場景和物件暗示結局。
 
-| 檔名 | 結局 | 英文 | 中文 |
+| 檔名 | 共用的結局 | 英文 | 中文 |
 |---|---|---|---|
-| `end_peel` | 撕下自己的皮 | `an empty innkeeper robe lying on the floor behind an inn counter, a thin pale skin-like paper mask resting on top of it, candle burning out, dawn light through the open door, no people, no gore` | 客棧櫃台後的地上攤著一件空的掌櫃衣袍，上面放著一張薄而蒼白、像人皮的紙面具，蠟燭快燒完，黎明的光從敞開的門照進來，沒有人，不血腥 |
-| `end_result` | 我是你的成果 | `a foggy street lined with many identical inns, in every doorway stands the same smiling innkeeper with the same face, red lanterns, night, eerie` | 霧中街道兩旁是一模一樣的客棧，每一間門口都站著同一個在微笑的掌櫃，同一張臉，紅燈籠，夜晚，詭異 |
-| `end_human` | 我是人 | `back view of a group of people standing together at a river ferry at sunrise, the rain has stopped, a line of wild geese flying overhead, an old two-story inn behind them` | 雨停了的日出渡口，一群人並肩站著的背影，天上飛過一行大雁，身後是一間兩層的老客棧 |
-| `end_give` | 把皮還給梁長生 | `a fresh grave mound under an old locust tree on a hillside graveyard in the rain, a folded robe, a rusty bronze name tag and an old peach-wood handcart in front of the wooden grave tablet, no people` | 雨中山坡墓地，老槐樹下一座新墳，木牌前擺著摺好的衣袍、一塊生鏽的銅腰牌和一輛舊桃木推車，沒有人 |
+| `end_taken` | 屠樓、查封、攻城夜不放火的屠樓 | `an old two-story wooden inn at night in heavy rain, the front doors sealed shut with crossed paper seal strips, behind every lattice window on the second floor stands a dark motionless human silhouette, a single red lantern swinging, empty muddy street, no faces visible` | 大雨的夜裡，一間兩層的老木造客棧，大門被交叉的封條封死，二樓每一扇格子窗後都站著一個不動的黑色人影，一盞紅燈籠在晃，泥濘的空街，看不到臉 |
+| `end_burned` | 焚樓 | `an old two-story wooden inn engulfed in roaring fire at night in the rain, sparks rising into the black sky, a hanging signboard burning, wet street reflecting orange flames, no people` | 雨夜裡，一間兩層的老木造客棧陷在熊熊大火中，火星飛上漆黑的天空，招牌正在燃燒，濕街面映著橘紅的火光，沒有人 |
+| `end_jail` | 冤獄 | `a dark ancient underground prison cell, damp stone walls, thick wooden bars, a pile of straw and a chained iron shackle on the floor, a single shaft of light from a small high window, at the far end of the corridor beyond the bars a vague figure stands in deep shadow, face not visible` | 陰暗的古代地牢，潮濕的石牆，粗木柵欄，地上一堆稻草和一副鐵鐐，高處小窗透進一道光，柵欄外走廊的盡頭，有個模糊的人影站在深深的陰影裡，看不到臉 |
+| `end_dawn` | 守城、歸雁、歸人、修羅場・全都留下 | `back view of a group of people standing together at a river ferry at sunrise, the rain has stopped, a line of wild geese flying overhead, an old two-story inn behind them` | 雨停了的日出渡口，一群人並肩站著的背影，天上飛過一行大雁，身後是一間兩層的老客棧 |
+| `end_mask` | 褪皮、無面 | `an empty innkeeper robe lying on the floor behind an inn counter, a thin pale skin-like paper mask resting on top of it, candle burning out, dawn light through the open door, no people, no gore` | 客棧櫃台後的地上攤著一件空的掌櫃衣袍，上面放著一張薄而蒼白、像人皮的紙面具，蠟燭快燒完，黎明的光從敞開的門照進來，沒有人，不血腥 |
+| `end_mind` | 失心（心神歸零） | `a small dark inn guest room at dawn, a bronze mirror propped on a table, in the mirror a blurred face that is not quite the viewer, the door of the room locked from inside with a chair, a single burnt-out candle, through the window below the inn's front door stands open in the rain and a figure in a dark blue-green innkeeper robe sits behind the counter, seen from behind, no clear faces` | 黎明時陰暗的小客房，桌上立著一面銅鏡，鏡子裡是一張模糊、不太像自己的臉，房門被椅子從裡面頂住，一根燒盡的蠟燭；窗外樓下，客棧大門在雨中敞開，一個穿深青色掌櫃長袍的人坐在櫃台後，只看得到背影，沒有清楚的臉 |
+| `end_result` | 成果 | `a foggy street lined with many identical inns, in every doorway stands the same innkeeper in the same worn dark blue-green robe with the same ring of bronze keys at his waist, every face hidden in lantern shadow, red lanterns, night, eerie` | 霧中街道兩旁是一模一樣的客棧，每一間門口都站著同一個掌櫃：同一件舊的深青色長袍、腰間同一串銅鑰匙，每一張臉都藏在燈籠的陰影裡，紅燈籠，夜晚，詭異 |
+| `end_give` | 還皮 | `a fresh grave mound under an old locust tree on a hillside graveyard in the rain, a folded robe, a rusty bronze name tag and an old peach-wood handcart in front of the wooden grave tablet, no people` | 雨中山坡墓地，老槐樹下一座新墳，木牌前擺著摺好的衣袍、一塊生鏽的銅腰牌和一輛舊桃木推車，沒有人 |
 
-> 墓牌上不要讓 AI 寫字。其他主線畫面（銅鏡、帳本等）維持不做。
+> 封條、墓牌上不要讓 AI 寫字。`end_dawn`、`end_mask` 就是原本的 `end_human`、`end_peel`（改了檔名）。其他主線畫面（銅鏡、帳本等）維持不做。
+
+### 23-1. 掌櫃（主角）的外觀規則
+掌櫃是穿著伙夫梁長生的皮的畫皮，二十年沒有變老。遊戲裡啞姑畫不出他的臉、顧老刻不出他的臉，所以**任何圖都不拍到掌櫃的眼睛**：只用背影、過肩，或畫面只到鼻子以下。
+
+| 項目 | 內容 |
+|---|---|
+| 年紀身材 | 三十五歲上下的男人，中等身材、肩膀寬，像做過粗活（梁長生是伙夫，凍死時大約這個年紀） |
+| 穿著 | 舊的深青色掌櫃長袍，頭上包素布巾，腰間掛一串銅鑰匙和一把小算盤 |
+| 記號 | **手上有凍瘡留下的舊疤**、指節粗大（梁長生是凍死的，身上唯一留下的痕跡）。很多圖只拍到手，靠這個認人 |
+
+有掌櫃入鏡的圖，在個別內容裡加上這段：
+- 英文：`an innkeeper man about 35 years old, medium build with the broad shoulders of a laborer, worn dark blue-green innkeeper robe, plain cloth head wrap, a ring of bronze keys and a small abacus hanging at his waist, old frostbite scars and thick knuckles on his hands, his eyes never visible, seen from behind or cropped below the nose`
+- 中文：三十五歲上下的掌櫃，中等身材、肩膀寬像做過粗活，穿舊的深青色掌櫃長袍，頭上包素布巾，腰間掛一串銅鑰匙和一把小算盤，手上有凍瘡留下的舊疤、指節粗大；永遠看不到他的眼睛，只拍背影或鼻子以下
+
+負面提示詞再多加：`innkeeper's eyes, innkeeper's full face, front view of the innkeeper`
+
+### 23-2. 戀人好結局 CG（選做，`story/`，16:9）
+表白過的戀人在「歸雁」（和戀人一起看第一班船），或「修羅場」最後只留下她的結果裡，結算畫面會換成她的專屬圖；沒有圖就用 §23 的共用圖。
+這 5 張是好結局：風格前綴拿掉 `uncanny, unsettling`，改加 `warm, peaceful, quiet happiness`；光線用暖色燈籠或清晨。掌櫃的部分照 §23-1。
+
+| 檔名 | 戀人 | 英文 | 中文 |
+|---|---|---|---|
+| `end_lover_su` | 蘇姑娘 | `late night in an empty old inn hall lit by a single warm candle, a young woman of 24 with a red plum-blossom huadian mark on her forehead, hair loosened, silk ruqun dress, sitting close beside the innkeeper on a bench with a pipa lute resting in her lap, her cheek leaning on his shoulder, eyes half closed, smiling softly, his scarred hand resting over her hand on the pipa strings, the innkeeper seen from behind, his face not visible` | 深夜空無一人的客棧大廳，只點著一根暖色蠟燭；24 歲的女子額上有紅梅花鈿、頭髮放了下來、穿絲質襦裙，和掌櫃並肩坐在長凳上，琵琶擱在腿上，臉頰靠在他肩頭，眼睛半閉，輕輕笑著；掌櫃帶疤的手覆在她按弦的手上；掌櫃只拍背影，看不到臉 |
+| `end_lover_shen` | 沈霜 | `dawn at the gate of an old two-story inn by a river ferry, a tall heroic young woman of 23 with an old scar across her left eyebrow, high ponytail, dark fitted martial clothes with leather bracers, her long sword leaning against the door frame, she is held in the innkeeper's arms with her forehead resting against his chest and her eyes closed, a rare gentle smile, his scarred hands on her back, the innkeeper seen from behind over his shoulder, his face not visible, soft morning mist` | 渡口旁兩層老客棧的大門口，天剛亮；23 歲高挑英氣的女子左眉有舊刀疤、高馬尾、深色勁裝和皮護腕，長劍靠在門框上，她被掌櫃擁在懷裡，額頭抵著他的胸口、閉著眼，難得溫柔地笑著；掌櫃帶疤的手放在她背上；從掌櫃的肩後拍，看不到他的臉，清晨薄霧 |
+| `end_lover_yun` | 雲道長 | `daytime at an inn counter covered with yellow talismans, a calm slender Taoist woman of 28 wearing a lotus crown and grey-teal robe, a small cinnabar seal mark on the side of her neck, tying a thin red cord around her own wrist and the innkeeper's wrist together, their fingers interlaced on the counter, she looks up at him with a shy blush, the innkeeper seen from behind, only the back of his head and shoulder visible` | 白天，櫃台上鋪滿黃符；28 歲清瘦冷靜的女道士戴蓮花道冠、穿灰青色道袍，頸側有一枚小小的硃砂印，正把一條細紅繩繞在自己和掌櫃的手腕上綁在一起，兩人的手指在櫃台上交扣，她抬頭看著他，臉紅了；掌櫃只拍背影，看得到後腦和肩膀 |
+| `end_lover_yagu` | 啞姑 | `an inn room whose walls are covered with charcoal drawings of many travelers' faces, a mute young woman of 18 in plain grey clothes with hair loosely tied sits on the floor among scattered papers, leaning against the innkeeper's side with her head on his arm, holding his open scarred palm in her lap and slowly writing on it with her fingertip, smiling with her eyes lowered, the innkeeper seen from behind, his face not visible, warm lamplight` | 客棧房間的牆上貼滿了炭筆畫，畫的是各式各樣客人的臉；18 歲穿灰衣、頭髮隨意綁起的啞女坐在滿地畫紙中，靠在掌櫃身側、頭枕著他的手臂，把他攤開的、帶疤的手掌放在自己腿上，用指尖在上面慢慢寫字，低著眼睛笑；掌櫃只拍背影，看不到臉，暖色燈光 |
+| `end_lover_ye` | 葉姑娘 | `a doorway of an old inn hung with a new cloth curtain embroidered with flying wild geese, a slender delicate girl of 17 with a white gauze band over her eyes and embroidery needles pinned at her collar, standing on tiptoe with her forehead touching the innkeeper's forehead, both her hands cupping his face, his scarred hands holding her waist, the innkeeper seen from behind over his shoulder so his face is completely hidden by her hands and the angle, soft morning light` | 老客棧的門口掛著一幅新的繡雁布簾；17 歲清秀纖細的少女雙眼蒙著白紗、領口別著繡花針，踮起腳尖，額頭抵著掌櫃的額頭，雙手捧著他的臉；掌櫃帶疤的手扶著她的腰；從掌櫃的肩後拍，他的臉完全被她的手和角度擋住，柔和的晨光 |
+
+> 親密但不露骨：擁抱、靠肩、牽手、額頭相抵，衣著完整。掌櫃一律從背後或肩後拍，臉被角度或戀人的手擋住。
+> 啞姑那張：她在掌櫃手心寫的是「我、喜、歡、你」（呼應戀愛事件），不要讓 AI 畫出字。
 
 ---
 

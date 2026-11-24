@@ -4,7 +4,7 @@
 
 只產生 town_*.jpg、fig_<鎮上的人>.png、fig_heizi*.png 和 assets/town.js，
 不會重建其他素材（避免整批圖片被重新壓縮）。
-立繪放在 AI底圖/NPC/鎮上NPC/char_<id>.jpg（黑子是 char_heizi.jpg）；還沒有立繪時自動用剪影暫代。
+立繪放在 素材/NPC/鎮上NPC/char_<id>.jpg（黑子是 char_heizi.jpg）；還沒有立繪時自動用剪影暫代。
 """
 import os, json
 from PIL import Image, ImageOps, ImageDraw, ImageEnhance, ImageFilter
@@ -124,20 +124,35 @@ def build_npcs():
     return art
 
 
-ENDING_ART = ["peel", "result", "human", "give"]     # 主線結局插圖：AI底圖/story/end_<key>.jpg/.png（選做）
+# 結局插圖：素材/story/end_<圖>.jpg/.png（選做）；一張圖可以給好幾個結局共用
+ENDING_ART = {
+    "taken":  ["massacre", "seized", "massacreStay"],          # 樓被佔了（攻城夜不放火的屠樓也用這張）
+    "mind":   ["mindless"],                                    # 失心
+    "burned": ["burned"],                                      # 焚樓
+    "jail":   ["jailed"],                                      # 冤獄：地牢
+    "dawn":   ["defended", "returning", "human", "shuraAll"],  # 天亮了（修羅場・全都留下也用這張）
+    # 修羅場・全走了、情殺：黑底；修羅場・留下一位：用她的戀人 CG
+    "mask":   ["peel", "faceless"],                            # 面具
+    "result": ["result"],                                      # 成果
+    "give":   ["give"],                                        # 還皮
+    # 戀人好結局 CG：歸雁、修羅場（只留下一位）時，依戀人換圖
+    "lover_su": ["lover_su"], "lover_shen": ["lover_shen"], "lover_yun": ["lover_yun"],
+    "lover_yagu": ["lover_yagu"], "lover_ye": ["lover_ye"],
+}
 
 
 def build_endings():
-    got = []
+    got = {}                         # 結局 key -> 圖檔名
     d = os.path.join(SRC, "story")
-    for key in ENDING_ART:
+    for img, keys in ENDING_ART.items():
         try:
-            im = Image.open(find_image(d, f"end_{key}")).convert("RGB")
+            im = Image.open(find_image(d, f"end_{img}")).convert("RGB")
         except (FileNotFoundError, OSError):
             continue
-        save_jpg(vignette(grain(ImageOps.fit(im, CANVAS), 12)), f"end_{key}.jpg")
-        got.append(key)
-        print("ok ending", key)
+        save_jpg(vignette(grain(ImageOps.fit(im, CANVAS), 12)), f"end_{img}.jpg")
+        for k in keys:
+            got[k] = f"end_{img}.jpg"
+        print("ok ending", img, "→", "、".join(keys))
     return got
 
 

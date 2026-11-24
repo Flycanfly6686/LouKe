@@ -2,7 +2,7 @@
 
 畫布、頭部位置與 AI 底圖一致（1376x768、白底、人物置中），
 所以可以直接走 cutout → street_scene → 濾鏡 的同一條流程。
-正式圖放進 AI底圖/<角色>/ 之後，build_game.py 會自動改用正式圖。
+正式圖放進 素材/<角色>/ 之後，build_game.py 會自動改用正式圖。
 """
 import math
 from PIL import Image, ImageDraw

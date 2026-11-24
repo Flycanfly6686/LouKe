@@ -2,8 +2,8 @@
 
     python make_tests.py
 
-輸入：測試用圖片/AI底圖/
-輸出：測試用圖片/風格測試/AI/
+輸入：素材/
+輸出：暫存/風格測試/AI/
 """
 import os, random
 import numpy as np
@@ -11,14 +11,14 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from style_filter import process
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "測試用圖片", "AI底圖")
-OUT = os.path.join(HERE, "..", "測試用圖片", "風格測試", "AI")
+SRC = os.path.join(HERE, "..", "素材")
+OUT = os.path.join(HERE, "..", "暫存", "風格測試", "AI")
 os.makedirs(OUT, exist_ok=True)
 random.seed(3)
 
 
 def char_dir(name):
-    """角色資料夾：優先找 AI底圖/NPC/<name>，沒有再找 AI底圖/<name>。"""
+    """角色資料夾：優先找 素材/NPC/<name>，沒有再找 素材/<name>。"""
     p = os.path.join(SRC, "NPC", name)
     return p if os.path.isdir(p) else os.path.join(SRC, name)
 

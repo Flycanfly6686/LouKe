@@ -4,8 +4,8 @@
     python style_filter.py 輸入圖 輸出圖 [--palette 青|燭|血] [--pixel 3] [--title 文字]
 
 範例：
-    python style_filter.py ../測試用圖片/bg_door_window.png out.png --palette 青
-    python style_filter.py ../測試用圖片/title.png out.png --title 樓客
+    python style_filter.py ../素材/_舊測試圖/bg_door_window.png out.png --palette 青
+    python style_filter.py ../素材/_舊測試圖/title.png out.png --title 樓客
 """
 import argparse, random
 import numpy as np

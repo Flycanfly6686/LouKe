@@ -62,6 +62,8 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #actions button.decide { border-color: rgba(143, 232, 210, .6); }
 #actions button.danger { color: #f0b0a8; border-color: rgba(200, 53, 44, .55); }
 #actions .sep { flex: 1; }
+#actions .br { flex-basis: 100%; height: .4em; }          /* 換行：開門／拒之門外另起一行 */
+#actions button.gap { margin-left: 2.5em; }               /* 開門和拒之門外之間留空，避免誤按 */
 
 /* 文件 */
 #doc-modal { background: rgba(0, 0, 0, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em; }
@@ -76,6 +78,19 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 
 /* 結算 */
 #result { background: rgba(0, 0, 0, .74); display: flex; align-items: center; justify-content: center; }
+/* 有結局插圖：插圖上蓋一層暗色，文字才讀得清楚 */
+#result.art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.7)); transition: opacity 1.6s; }
+#result.art > .result-inner { position: relative; transition: opacity 1.6s 0.4s; }
+/* 戀人 CG：先只看圖和字幕 */
+#result.cg { cursor: pointer; }
+#result.cg::before { opacity: 0; }
+#result.cg > .result-inner { opacity: 0; pointer-events: none; transition: none; }
+#result-cg { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(880px, 88%); text-align: center;
+  padding: 1em 1.6em; background: linear-gradient(90deg, transparent, rgba(0,0,0,.62) 18%, rgba(0,0,0,.62) 82%, transparent);
+  opacity: 0; transition: opacity .45s; pointer-events: none; }
+#result-cg.on { opacity: 1; }
+#result-cg p { margin: 0; font-size: 1.3em; line-height: 1.9; color: #f3ead8; white-space: pre-line; text-shadow: 0 0 .4em #000; }
+#result-cg small { display: block; margin-top: .5em; color: rgba(243,234,216,.45); font-size: .8em; }
 .result-inner { width: 86%; text-align: center; }
 #result-title { font-size: 3.4em; margin: 0; letter-spacing: .3em; color: #e6f7f2; text-shadow: 0 0 .5em rgba(143, 232, 210, .5); }
 #result-title.bad { color: var(--blood); text-shadow: 0 0 .5em rgba(200, 53, 44, .6); }
@@ -100,6 +115,18 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 /* ---------- M2：多夜、白天地圖 ---------- */
 #topbar #coins { color: #e8d39a; }
 #topbar #ap { color: var(--teal); }
+#topbar #food { color: #d9c08a; }
+#topbar #ap.last { animation: blink 1.2s ease-in-out infinite; color: #e8d39a; }
+#toast .warn { color: #e8d39a; }
+.log { max-height: 58vh; overflow-y: auto; padding-right: .6em; }
+.log p { margin: .45em 0; line-height: 1.7; }
+.log .w { color: var(--teal-dim); margin-right: .6em; }
+.log .n { color: var(--teal-dim); font-style: italic; }
+.log .day { margin-top: 1em; color: #e8d39a; font-size: .9em; border-bottom: 1px solid var(--teal-line); }
+#topbar #mind { color: #c9b8d8; }
+#topbar #mind.low { color: #e07a7a; }
+.map-roster { margin-top: .6em; font-size: .9em; line-height: 1.7; color: var(--teal-dim); }
+.map-roster b { color: #e8d39a; font-weight: normal; }
 
 /* 白天地圖上的人物 */
 #figures { position: absolute; inset: 0; pointer-events: none; }

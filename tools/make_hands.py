@@ -2,12 +2,12 @@
 
     python make_hands.py [角色資料夾名稱]      # 預設 char_zhou
 
-輸入：測試用圖片/AI底圖/<角色>/<角色>_finger.jpg（或 .png）
+輸入：素材/<角色>/<角色>_finger.jpg（或 .png）
       素材表上的手按「上排左→右、下排左→右」的順序對應 LABELS
-輸出：測試用圖片/AI底圖/<角色>/hands/
+輸出：素材/<角色>/hands/
       <角色>_hand_<編號>_<特徵>.png        單手（去背）
       <角色>_hands_<編號>_<特徵>.png       雙手（去背，1280x720）
-      測試用圖片/風格測試/AI/<角色>/hands/   套濾鏡的特寫測試圖＋總覽
+      暫存/風格測試/AI/<角色>/hands/   套濾鏡的特寫測試圖＋總覽
 """
 import os, sys, json
 import numpy as np
@@ -17,7 +17,7 @@ from style_filter import process
 from make_tests import char_dir
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, "..", "測試用圖片")
+ROOT = os.path.join(HERE, "..")
 
 LABELS = ["多一節指節", "六根手指", "指甲發黑", "手指過長", "指縫縫線", "正常"]
 CANVAS = (1280, 720)
@@ -85,12 +85,12 @@ HAND_BG = "陰鬱青綠裂石地面.png"   # 檢查手部畫面的專用背景
 
 def closeup_bg(char_dir):
     """特寫背景：優先用專用石板地面；沒有的話退回模糊街景。"""
-    p = os.path.join(ROOT, "AI底圖", "background", HAND_BG)
+    p = os.path.join(ROOT, "素材", "background", HAND_BG)
     if os.path.exists(p):
         bg = ImageOps.fit(Image.open(p).convert("RGB"), CANVAS)
         bg = bg.filter(ImageFilter.GaussianBlur(1.2))       # 微糊，降低石紋對手的干擾
         return Image.eval(bg, lambda v: int(v * 0.55))     # 壓暗，讓手成為畫面最亮的主體
-    bg = Image.open(os.path.join(ROOT, "AI底圖", "background", "background 2.jpg")).convert("RGB")
+    bg = Image.open(os.path.join(ROOT, "素材", "background", "background 2.jpg")).convert("RGB")
     bg = ImageOps.fit(bg, CANVAS, centering=(0.5, 0.7)).filter(ImageFilter.GaussianBlur(10))
     bg = ImageOps.autocontrast(bg, cutoff=1)
     return Image.eval(bg, lambda v: int(v * 0.3))
@@ -100,7 +100,7 @@ def main():
     char = sys.argv[1] if len(sys.argv) > 1 else "char_zhou"
     src_dir = char_dir(char)
     out_dir = os.path.join(src_dir, "hands")
-    test_dir = os.path.join(ROOT, "風格測試", "AI", char, "hands")  # 依角色分資料夾，避免互相覆蓋
+    test_dir = os.path.join(ROOT, "暫存", "風格測試", "AI", char, "hands")  # 依角色分資料夾，避免互相覆蓋
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(test_dir, exist_ok=True)
 

@@ -5,8 +5,8 @@
     python build_game.py --only=passer_m,passer_f   # 只重建指定角色（其他圖片不動，合併進 data.js）
 
 有正式立繪的角色：
-    AI底圖/<資料夾>/<資料夾>_real、_fake（.jpg/.png）
-    AI底圖/<資料夾>/hands/<資料夾>_hands_<1-6>_*.png（先跑 make_hands.py）
+    素材/<資料夾>/<資料夾>_real、_fake（.jpg/.png）
+    素材/<資料夾>/hands/<資料夾>_hands_<1-6>_*.png（先跑 make_hands.py）
     並在下方 CHARS 填上眼睛座標
 還沒有立繪的角色：自動用 placeholders.py 畫的剪影代替。
 """
@@ -53,7 +53,7 @@ CHARS = {
     "passer_fy": {"dir": "char_passer_fy", "flip": False, "eyes": [(659, 182), (720, 182)], "ph": "plain_f", "hands": "passer_fy", "hands_fallback": "mother"},   # 年輕的女過客
 }
 
-# 白天地圖的地點背景：檔名 → 來源（AI底圖/background/ 的檔名；或從現有圖裁切的暫代）
+# 白天地圖的地點背景：檔名 → 來源（素材/background/ 的檔名；或從現有圖裁切的暫代）
 LOCATIONS = {
     "hall":     {"src": "客棧_大廳.png"},
     "kitchen":  {"src": "客棧_廚房.png"},

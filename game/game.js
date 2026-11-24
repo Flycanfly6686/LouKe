@@ -27,14 +27,18 @@
   preload.forEach(f => { const im = new Image(); im.src = "assets/" + f; });
   // 換場景時順便換背景聲：街上、後院、柴房有雨聲；其他室內白天放戲曲；深夜、噩夢只剩底噪
   const OUTDOOR = /^(street_|hands_|loc_yard|loc_woodshed|town_)/;
+  let curScene = "";
   const setScene = f => {
+    curScene = f;
     scene.src = "assets/" + f;
-    const m = f === "title.jpg" ? "title" : OUTDOOR.test(f) ? "outdoor" : (G && G.phase === "day" && f.startsWith("loc_")) ? "indoor" : "quiet";
+    const tm = f.match(/^town_(\w+?)(?:_(day|night))?\.jpg$/);           // 鎮上：每個地點有自己的配樂，黃昏換另一種
+    const m = f === "title.jpg" ? "title" : tm ? `town:${tm[1]}:${tm[2] ? (tm[2] === "night" ? "dusk" : "day") : (isDusk() ? "dusk" : "day")}`
+      : OUTDOOR.test(f) ? "outdoor" : (G && G.phase === "day" && f.startsWith("loc_")) ? "indoor" : "quiet";
     SFX.setAmbience(m);
   };
 
   // ---------- 文字 ----------
-  let typer = null, waiter = null, idle = false;
+  let typer = null, waiter = null, idle = false, waitingSay = 0;   // waitingSay：有對話在等玩家點下一句
   function type(el, text, speed = 30) {
     return new Promise(res => {
       const chars = [...text];
@@ -78,12 +82,50 @@
     });
   }
 
+  // ---------- 對話紀錄：最近 300 句（只存在這次遊玩，不寫進存檔） ----------
+  const LOG = [];
+  function logLine(who, text) {
+    if (window.__onLine) window.__onLine(who, text);     // 測試用：記下每一句（平常沒有作用）
+    if (!text || !String(text).trim()) return;
+    // 地點描述、「你走到某人身邊」這類畫面說明不記
+    const places = [...Object.values(S.locations).map(l => l.name), ...Object.values(S.town.places).map(l => l.name), S.town.mapTitle];
+    if (places.includes(who) || /^你走到|^你在.+遇到了/.test(text)) return;
+    const last = LOG[LOG.length - 1], tag = G ? `${S.dates[G.night - 1] || ""}　${G.phase === "day" ? "白天" : "夜"}` : "";
+    if (last && last.t === text && last.w === who) return;
+    LOG.push({ w: who || "", t: String(text), tag });
+    if (LOG.length > 300) LOG.shift();
+  }
+  function openLog() {
+    const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+    let lastTag = "";
+    const rows = LOG.map(l => {
+      const head = l.tag && l.tag !== lastTag ? `<div class="day">${esc(l.tag)}</div>` : "";
+      lastTag = l.tag || lastTag;
+      return head + (l.w ? `<p><span class="w">${esc(l.w)}</span>${esc(l.t)}</p>` : `<p class="n">${esc(l.t)}</p>`);
+    }).join("");
+    openPanel("對話紀錄", `<div class="log">${rows || "<p>還沒有任何對話。</p>"}</div>`, body => {
+      setTimeout(() => { const l = body.querySelector(".log"); if (l) l.scrollTop = l.scrollHeight; }, 0);   // 打開時停在最新的一句
+    });
+  }
+  // 條件文字：【id？那個人在樓裡時的寫法｜不在時的寫法】；{any:a,b} 換成在場的人名
+  const hereNow = id => { const p = G && G.people[id]; return !!p && p.status === "in" && !p.known; };
+  function condText(t, here = hereNow) {
+    if (!t || !G) return t;
+    const metNow = id => { const p = G.people[id]; return !!p && !!p.admittedNight; };
+    // 先處理裡層，再處理外層（允許巢狀）
+    let prev;
+    do { prev = t; t = t.replace(/【(met:)?(\w+)？([^｜【】]*)(?:｜([^【】]*))?】/g, (m, mt, id, a, b) => (mt ? metNow(id) : here(id)) ? a : (b || "")); } while (t !== prev);
+    return t
+      .replace(/\{any:([\w,]+)\}/g, (m, ids) => { const n = ids.split(",").filter(id => here(id)).map(id => name(G.people[id])); return n.length ? n.join("、") : "樓裡的人"; });
+  }
   async function say(speaker, text, wait = false) {
+    text = condText(text);
     // 啞姑不會說話：要她「說」的共用台詞改成寫在紙上（動作描寫、畫皮故意開口的句子不改）
     const M = S.mute;
     if (M && speaker === S.people[M.id].name && text && !text.startsWith("（") && !text.includes("開口")) text = M.wrap.replace("{t}", text);
     scanLex(text);
-    if (wait) setActions([]);
+    if (wait) { setActions([]); waitingSay++; }
+    logLine(speaker, text);
     $("speaker").textContent = speaker || "";
     if (G && G.truth && G.sanity < 40 && speaker && Object.values(S.people).some(d => d.name === speaker) && Math.random() < 0.06) {
       // 心神過低：名字欄閃過梁長生的名字（只是嚇人，不影響任何結果）
@@ -92,17 +134,21 @@
       truthClue("name");
     }
     await type($("text"), text);
-    if (wait) await waitClick($("dialog"));
+    if (wait) { try { await waitClick($("dialog")); } finally { waitingSay = Math.max(0, waitingSay - 1); } }
   }
   async function narrate(lines) {
     $("narration").classList.remove("hidden");
     for (const line of lines) {
-      scanLex(line);
+      scanLex(line); logLine("", line);
       await type($("narration-text"), line, 50);
       await waitClick($("narration"));
     }
     $("narration").classList.add("hidden");
   }
+  const fading = () => $("fade").classList.contains("on");
+  const busy = () => fading() || waitingSay > 0;          // 畫面切換中、或對話還在等你點：人物和地點都不能點
+  // 背景跟目前的位置對不上時（例如點太快、兩個流程交錯），直接校正
+  const ensureScene = f => { if (curScene !== f && !fading()) setScene(f); };
   async function fadeTo(fn) {
     $("fade").classList.add("on");
     await sleep(700);
@@ -144,7 +190,7 @@
     const steps = S.coach[coachState.group];
     if (coachState.i >= steps.length) return coachEnd();
     const [, text] = steps[coachState.i], box = $("coach");
-    box.querySelector("p").textContent = text;
+    box.querySelector("p").textContent = condText(text);
     box.querySelector("[data-c=skip]").textContent = S.coach.skip;
     box.querySelector("[data-c=next]").textContent = coachState.i === steps.length - 1 ? S.coach.done : S.coach.next;
     box.classList.add("on");
@@ -174,12 +220,12 @@
     const box = $("actions");
     box.innerHTML = "";
     list.forEach(a => {
-      if (a === "sep") { const s = document.createElement("span"); s.className = "sep"; box.appendChild(s); return; }
+      if (a === "sep" || a === "br") { const s = document.createElement("span"); s.className = a; box.appendChild(s); return; }
       const b = document.createElement("button");
       b.textContent = a.label;
       if (a.cls) b.className = a.cls;
       b.disabled = !!a.disabled;
-      b.addEventListener("click", e => { e.stopPropagation(); if (!b.disabled) a.fn(); });
+      b.addEventListener("click", e => { e.stopPropagation(); if (!b.disabled && !fading()) a.fn(); });   // 畫面切換中不接受點擊
       box.appendChild(b);
     });
     if (coachState) setTimeout(coachPlace, 0);
@@ -219,6 +265,13 @@
   $("btn-panel-close").addEventListener("click", closePanel);
 
   const seal = (text, bad) => `<div class="seal${bad ? " bad" : ""}">${text.replace("\n", "<br>")}</div>`;
+  function foodHint() {                                // 某兩夜的告示末尾，偷偷寫著畫皮不吃飯
+    const i = (G.foodHints || []).indexOf(G.night);
+    if (i < 0) return "";
+    const t = S.food.hints[i];
+    if (!(G.foodNotes = G.foodNotes || []).includes(t)) G.foodNotes.push(t);
+    return t;
+  }
   function noticeHtml() {
     const t = G.tells;
     return `<h2>霜渡縣衙　告示</h2>
@@ -228,6 +281,7 @@
       <p class="rule">其二，${t.hand.notice}</p>
       <p class="rule">其三，${t.doc.notice}</p>
       ${ruleOf() ? `<p class="rule">${S.ruleNotice}${ruleOf().notice}</p>` : ""}
+      ${foodHint() ? `<p class="note">${foodHint()}</p>` : ""}
       <p>畫皮未必盡顯其形，凡見一端，即可斷之。</p>
       <p>殺畫皮者，賞錢${E.bounty}文。誤殺良民者，以殺人論。</p>
       <p class="note">${S.era}${S.dates[G.night - 1]}</p>
@@ -249,7 +303,8 @@
   // ---------- 狀態 ----------
   let G = null;
   const P = id => G.people[id];
-  const artOf = id => (S.people[id] && S.people[id].art) || id;   // 過客共用男女兩套立繪
+  const artOf = id => (S.people[id] && S.people[id].art) || id;
+  const albumName = p => { const d = S.people[p.id]; return d.kind === "passer" ? `${d.name}（${d.doc.name}）` : (d.fullName || d.name); };   // 過客共用男女兩套立繪
   // 叩門的畫面：王嫂的畫皮版有時穿著左衽（壽衣）的衣服，用偽人版立繪
   const doorScene = p => `street_${artOf(p.id)}_${p.collarShow ? "collar" : "real"}.jpg`;
   const name = p => S.people[p.id].name;
@@ -257,6 +312,7 @@
   const active = () => Object.values(G.people).filter(p => p.status === "in");
 
   function newGame() {
+    LOG.length = 0;
     clearPassers();
     G = {
       truth: { pts: [], layer: 1, relics: {}, told: {} },
@@ -266,7 +322,8 @@
       done: new Set(), flags: {}, griefQueue: [], guard: false, phantom: null, plot: null, murdered: null,
       stats: { refused: 0, killedFakes: 0, paper: 0, events: 0, quests: 0 },
       quests: {}, clues: [], clueTypes: [], memory: 0, lover: null, lovers: [], sleepUntil: 0, master: null, masterExposed: false,
-      sand: 0, carve: null, assemblyDay: 0, accuseDay: 0, crowdAngry: false
+      sand: 0, carve: null, assemblyDay: 0, accuseDay: 0, crowdAngry: false,
+      food: E.startFood, foodHints: S.food.hintNights.map(([a, b]) => a + Math.floor(Math.random() * (b - a + 1))), foodNotes: []
     };
     Object.entries(S.people).forEach(([id, d]) => {
       if (!A.chars[id] || !A.chars[id].art) return;     // 還沒有立繪的角色先不出場
@@ -313,6 +370,48 @@
       say(speaker, prompt);
     });
   }
+  // 夥計要走：可以花錢慰留
+  async function staffStay() {
+    const want = [...new Set(G.staffWant || [])]; G.staffWant = [];
+    const X = S.staffStay;
+    for (const id of want) {
+      const p = P(id);
+      if (!p || p.status !== "in") continue;
+      const n = name(p), mute = S.mute && id === S.mute.id;
+      $("hud").classList.remove("hidden");
+      const keep = await choose((mute ? X.askMute : X.ask).replace(/\{n\}/g, n), [
+        { label: X.keep.replace("{c}", X.cost), value: true, disabled: G.coins < X.cost },
+        { label: X.let.replace("{n}", n), value: false }]);
+      if (keep) { G.coins -= X.cost; affect(p, 1); updateTopbar(); await say("", (mute ? X.keptMute : X.kept).replace(/\{n\}/g, n).replace("{c}", X.cost), true); }
+      else { leaveInn(p, "left"); await say("", X.gone.replace(/\{n\}/g, n), true); }
+    }
+    return false;
+  }
+  // 心神：快見底時警告一次；歸零就崩潰
+  async function mindCheck() {
+    if (G.sanity < S.mind.floor) G.sanity = S.mind.floor;
+    if (G.sanity <= S.mind.floor) { ending("mindless"); return true; }
+    if (G.sanity <= S.mind.warnAt && !G.mindWarned) { G.mindWarned = true; await narrate([S.mind.warn]); }
+    else if (G.sanity > S.mind.warnAt + 10) G.mindWarned = false;
+    return false;
+  }
+  // 人物欄顯示的全名：有些人的真名要等劇情揭開（例如王嫂）
+  const shownFull = p => { const d = S.people[p.id]; return d.alias && !G.flags[d.aliasUntil] ? d.alias : (d.fullName || d.name); };
+  // 不重複抽：同一個 key 抽完一輪才重來
+  function freshPick(key, arr) {
+    if (!arr || !arr.length) return "";
+    const D_ = (G.deck = G.deck || {});
+    let left = (D_[key] || []).filter(i => i < arr.length);
+    if (!left.length) left = arr.map((_, i) => i);
+    const i = pick(left);
+    D_[key] = left.filter(x => x !== i);
+    return arr[i];
+  }
+  // 白天看得出來的破綻：依那個人挑（啞的人沒有「說話」的破綻；昨晚才到的人還沒一起吃過飯）
+  function tellsOf(p) {
+    const d = S.people[p.id], mute = S.mute && p.id === S.mute.id, fresh = p.admittedNight === G.night;
+    return [...S.dayTells, ...(d.dayTells || [])].filter(t => !(mute && /說話|搭了幾句/.test(t)) && !(fresh && /飯菜|吃飯|鹹菜/.test(t)));
+  }
   // 播一段劇本：[[說話者 id 或 "", 文字], ...]
   async function playLines(lines, vars = {}) {
     for (const [who, text] of lines) {
@@ -326,7 +425,8 @@
   const ruleOf = () => G && G.rule && S.rules.find(r => r.id === G.rule);
   const ruleIs = id => !!G && G.rule === id;
   const priceOf = k => k === "oil" && ruleIs("fire") ? S.items.oil.price * 2 : S.items[k].price;
-  const lampLeft = () => (E.lampPerNight || 1) - ((G.nightUsed || {}).oil || 0);   // 今晚還能舉幾次燈
+  const foodPrice = () => E.foodPrice * (G.famine ? 2 : 1);
+  const lampLeft = () => Math.min(G.items.oil, (E.lampPerNight || 1) - ((G.nightUsed || {}).oil || 0));   // 今晚還能舉幾次燈（不超過燈油）
   const isDusk = () => !!G && G.phase === "day" && G.ap <= S.town.duskAt;
   const dogOk = () => !!G && G.dog && G.dog.alive;
   const usedTonight = k => (G.nightUsed || {})[k];
@@ -358,6 +458,18 @@
 
   // 改變好感，並在畫面上跳一行小字
   let toastT = 0;
+  // 日常互動（閒聊、奉茶）的好感：每人每天有上限
+  function dailyAffect(p, n) {
+    if (!G.affDay || G.affDay.night !== G.night) G.affDay = { night: G.night, got: {} };
+    const got = G.affDay.got[p.id] || 0, cap = E.dailyAffection || 2, add = Math.min(n, cap - got);
+    if (add > 0) { G.affDay.got[p.id] = got + add; affect(p, add); return; }
+    if (!p.met) return;
+    let el = $("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; stage.appendChild(el); }
+    const line = document.createElement("div");
+    line.className = "down"; line.textContent = "♡ " + S.affection.capped.replace("{n}", S.people[p.id].name);
+    el.appendChild(line); setTimeout(() => line.remove(), 2600);
+  }
   function affect(p, n) {
     if (!p || !n) return;
     p.affection += n;
@@ -415,11 +527,21 @@
   }
 
   function updateTopbar() {
+    if (G.sanity < S.mind.floor) G.sanity = S.mind.floor;          // 心神最低到 0
     const isDay = G.phase === "day";
     $("night-info").textContent = `${S.dates[G.night - 1]}　${isDay ? (isDusk() ? "黃昏" : "白天") : "夜"}　（第 ${G.night} 夜／共 ${S.nights.length} 夜）`;
     $("coins").textContent = `銅錢 ${G.coins} 文`;
+    $("food").textContent = `${S.food.label} ${G.food ?? 0}`;
+    $("mind").textContent = `${S.mind.label} ${mindWord()}`;
+    $("mind").classList.toggle("low", G.sanity < 50);
+    $("ap").classList.toggle("last", isDay && G.ap === 1);
     $("ap").textContent = isDay ? `行動 ${"●".repeat(Math.max(0, G.ap))}${"○".repeat(Math.max(0, E.actionsPerDay - G.ap))}` : "";
     stage.classList.toggle("shaken", G.sanity < 50);
+  }
+  function mindWord() {
+    const L = S.mind.levels;
+    if (G.sanity < S.mind.lieBelow && Math.random() < S.mind.lieChance) return pick(L)[1];   // 心神很低：連這個字都看錯
+    return (L.find(([min]) => G.sanity >= min) || L[L.length - 1])[1];
   }
   function setGuestInfo(t) { $("guest-info").textContent = t || ""; $("guest-info").title = t || ""; }   // 太長被截斷時，滑鼠移上去看全文
 
@@ -460,16 +582,17 @@
   // ======================================================
   function doorActions(p) {
     return [
-      { label: "查看路引", fn: () => openDoc(docHtml(p)) },
+      S.people[p.id].doc ? { label: "查看路引", fn: () => openDoc(docHtml(p)) } : { label: S.staffDoor.noDoc, disabled: true, fn: () => {} },
       { label: "查看雙手", fn: () => showHands(p) },
       { label: "問話", fn: () => showQuestions(p) },
       { label: lampLeft() <= 0 && !p.lamp ? "舉燈照臉（今晚已用完）" : `舉燈照臉（燈油 ${G.items.oil}，今晚還能 ${Math.max(0, lampLeft())} 次）`, disabled: p.lamp || G.items.oil <= 0 || lampLeft() <= 0, fn: () => useLamp(p) },
       { label: usedTonight("salt") && !p.salted ? "奉鹽茶（今晚已用過）" : `奉鹽茶（鹽 ${G.items.salt}）`, disabled: p.salted || G.items.salt <= 0 || usedTonight("salt"), fn: () => useSalt(p) },
       ...(G.items.mirror > 0 || p.mirrored ? [{ label: usedTonight("mirror") && !p.mirrored ? S.mirror.used : S.mirror.label.replace("{c}", G.items.mirror), disabled: p.mirrored || G.items.mirror <= 0 || usedTonight("mirror"), fn: () => useMirror(p) }] : []),
-      ...(dogOk() ? [{ label: p.sniffed ? S.dog.done : S.dog.label, disabled: p.sniffed, fn: () => useDog(p) }] : []),
-      "sep",
+      ...(dogOk() ? [{ label: usedTonight("dog") ? S.food.dogUsed : (G.food || 0) < S.food.dog ? S.food.dogNone : S.food.dogLabel,
+                      disabled: usedTonight("dog") || (G.food || 0) < S.food.dog, fn: () => useDog(p) }] : []),
+      "br",                                              // 開門／拒之門外：另起一行，放左下角
       { label: "開門", cls: "decide", fn: () => decide(p, true) },
-      { label: "拒之門外", cls: "danger", fn: () => decide(p, false) }
+      { label: "拒之門外", cls: "danger gap", fn: () => decide(p, false) }
     ];
   }
   async function backToDoor(p, line) {
@@ -507,13 +630,13 @@
     const H = S.handTalk, m = handMark(p), showsTell = p.fake && p.tell === "hand";
     let t;
     if (m && (!showsTell || G.tells.hand.id === m.tell)) t = p.fake ? m.fake : m.real;   // 天生的痕跡：畫皮學著說，但會錯一點點
-    else if (showsTell) t = H.excuse[G.tells.hand.id];                                    // 露出破綻：硬找理由
+    else if (showsTell) t = (H.excuseBy[p.id] || {})[G.tells.hand.id] || H.excuse[G.tells.hand.id];   // 露出破綻：硬找理由
     else t = pick(H.plain);
     await say(name(p), t.replace(/\{n\}/g, name(p)));
     setActions(handActions(p));
   }
   function showQuestions(p) {
-    const qs = S.people[p.id].questions;
+    const qs = S.people[p.id].questions || [];
     const back = p.returning ? [{
       label: S.returns.askLabel, disabled: p.asked.has("back"),
       fn: async () => {
@@ -547,13 +670,14 @@
     G.items.oil--; p.lamp = true; G.nightUsed = G.nightUsed || {}; G.nightUsed.oil = (G.nightUsed.oil || 0) + 1;
     SFX.lamp();
     applyLamp(p);
-    setActions(doorActions(p));
+    setActions([]);
     await say("", S.people[p.id].noEyes ? "你把油燈湊近門縫。白紗遮著她的眼睛，什麼也照不出來。" : "你把油燈湊近門縫，火光照亮了那張臉。");
     if (p.fake && ruleIs("fire")) {
       const R0 = S.rules.find(r => r.id === "fire");
       note(p, R0.note, 2);
       await say("", R0.flinch.replace(/\{n\}/g, name(p)));
     }
+    setActions(doorActions(p));
   }
   async function useMirror(p) {
     p.mirrored = true; (G.nightUsed = G.nightUsed || {}).mirror = true;
@@ -568,7 +692,8 @@
     setActions(doorActions(p));
   }
   async function useDog(p) {
-    p.sniffed = true;
+    p.sniffed = true; (G.nightUsed = G.nightUsed || {}).dog = true;
+    G.food -= S.food.dog; updateTopbar();
     setActions([]);
     const acc = ruleIs("dog") ? S.dog.ruleAccuracy : S.dog.accuracy;
     const bark = p.fake ? Math.random() < acc : Math.random() < S.dog.falseBark * (ruleIs("dog") ? 0.2 : 1);
@@ -607,7 +732,11 @@
     if (p.ghost) {                                       // 死者回來叩門
       p.ghost = false;
       if (open) { SFX.door(); p.status = "in"; p.admittedNight = G.night; await say("", S.masterKnock.admitted.replace(/\{n\}/g, name(p)), true); }
-      else { p.status = p.ghostPrev; SFX.sting(); await say("", S.masterKnock.refused, true); await remember(); }
+      else {
+        p.status = p.ghostPrev; p.fake = p.ghostOrig.fake; p.tell = p.ghostOrig.tell;   // 擋在門外：死者還是原本的死者
+        p.ghostOrig.refused = true;
+        SFX.sting(); await say("", S.masterKnock.refused, true); await remember();
+      }
       const r0 = p._resolve; p._resolve = null; if (r0) r0();
       return;
     }
@@ -639,6 +768,7 @@
     await sleep(400);
     SFX.knock();
     p.met = true; if (S.people[p.id].kind !== "passer") codexMark("met", p.id);
+    if (!p.knockNight) p.knockNight = G.night;
     await say("", "叩、叩、叩。", true);
     const decided = new Promise(res => { p._resolve = res; });   // 先掛好，玩家可能在說話途中就做決定
     if (S.people[p.id].collarTell) p.collarShow = p.fake && Math.random() < S.people[p.id].collarTell;
@@ -646,10 +776,19 @@
     setActions(doorActions(p));
     coach("door");
     if (p.id === "wang") truthClue("wang");
-    const kn = p.ghost ? S.masterKnock.knock.replace(/\{n\}/g, name(p)) + "\n" + pick(S.masterKnock.lines)
-      : p.returning && p.leftReason === "special" && S.returns.special[p.id] ? S.returns.special[p.id]
-      : p.returning ? S.returns.knock[p.leftHow === "refused" ? "refused" : "left"].replace(/\{n\}/g, name(p)) : S.people[p.id].knock;
-    say(name(p), kn);
+    const self = S.people[p.id].kind === "passer" ? S.people[p.id].doc.name : (S.people[p.id].callName || name(p));   // 自稱：過客用路引上的名字
+    if (p.ghost) {
+      await say("", S.masterKnock.knock.replace(/\{n\}/g, name(p)), true);
+      setActions(doorActions(p));                         // 等點擊時按鈕被清掉了，放回來
+      say(name(p), (p.id === S.mute.id ? S.mute.ghostSpeak + "\n" : "") + pick(S.masterKnock.lines));
+    } else {
+      const special = p.returning && p.leftReason === "special" && S.returns.special[p.id] && !p.specialUsed;
+      if (special) p.specialUsed = true;
+      if (p.returning && p.id === S.mute.id) { say("", S.mute.knockBack); await decided; return; }
+      const kn = special ? S.returns.special[p.id].replace(/^叩、叩。\n/, "")
+        : p.returning ? pick([].concat(S.returns.knock[p.leftHow === "refused" ? "refused" : "left"])).replace(/\{n\}/g, self) : S.people[p.id].knock;
+      say(name(p), kn);
+    }
     await decided;
   }
 
@@ -674,7 +813,7 @@
       doc: { name: nm0, from, age: pick(look.ages), face, faceBad, purpose, date: pick(X.dates),
              dateBad: S.dates[Math.min(S.dates.length - 1, G.night + 1)], seal },
       questions: X.questions.map(q => ({ q: q.q, real: fill(pick(q.real)), fake: pick(q.fake) })),
-      chat: ["（過客縮在大通鋪的角落，一句話也不想多說。）"],
+      chat: ["（過客縮在角落，一句話也不想多說。）"],
       refusedReal: X.refusedReal, refusedFake: X.refusedFake, admittedFake: X.dream.replace(/\{n\}/g, X.tag + X.seq[(G.passerSeq - 1) % X.seq.length])
     };
     (G.passerDefs = G.passerDefs || {})[id] = def;
@@ -684,11 +823,9 @@
     if (Math.random() < X.fakeChance) makeFake(G.people[id]);
     return G.people[id];
   }
-  function passersTonight(cfg) {
-    if (!cfg.passers) return [];
-    const [a, b] = cfg.passers;
-    let n = a + Math.floor(Math.random() * (b - a + 1));
-    if (a === 0 && b >= 1) n = Math.random() < (cfg.passerChance ?? 0.3) ? 1 : 0;
+  // 湊滿每晚的叩門人數；回來的人佔過客的名額，但至少來一位過客
+  function passersTonight(already) {
+    const n = Math.max(1, (E.knockPerNight || 3) - already);
     return Array.from({ length: n }, makePasser);
   }
   const isPasser = p => !!p && !!S.people[p.id] && S.people[p.id].kind === "passer";
@@ -705,6 +842,7 @@
     G.phase = "night";
     G.refusedLast = [];
     G.nightUsed = {};                                    // 燈和鹽茶，一夜各一次
+    comeHome();
     clearFigures();
     const cfg = S.nights[G.night - 1];
     G.tells = { eye: pick(S.tells.eye), hand: pick(S.tells.hand), doc: pick(S.tells.doc) };
@@ -727,17 +865,18 @@
       back.forEach(p => { p.returnNight = G.night + 1 < S.nights.length ? G.night + 1 : null; });
     }
     const arrivals = ev && ev.id === "curfew" ? [] : [...fresh, ...back];
-    if (!(ev && ev.id === "curfew") && !(G.sleepUntil && G.night <= G.sleepUntil)) arrivals.push(...passersTonight(cfg));
     if (G.night === S.bigEvents.masterKnock.night) {
       const dead = Object.values(G.people).filter(p => p.status === "dead" || p.status === "murdered" || p.diedOutside);
       if (dead.length) {
         const g = pick(dead);
         g.ghostPrev = g.status; g.ghost = true; g.status = "out";
+        g.ghostOrig = { fake: g.fake, tell: g.tell, night: G.night };   // 原本的身分，真相簿要用
         g.lamp = false; g.salted = false; g.asked = new Set();
         if (!g.fake) makeFake(g);
         arrivals.push(g);
       }
     }
+    if (!cfg.final && !(ev && ev.id === "curfew") && !(G.sleepUntil && G.night <= G.sleepUntil)) arrivals.push(...passersTonight(arrivals.length));
     const chance = cfg.fakeChance ?? 0.45;
     fresh.forEach(p => { if (arrivals.includes(p) && (p.id === G.master || Math.random() < chance)) makeFake(p); });
     back.forEach(p => {
@@ -764,9 +903,15 @@
     if (cfg.note) await narrate([cfg.note]);
     if (ev) await narrate([ev.text]);
     if (arrivals.some(p => p.ghost)) await narrate([S.masterKnock.note]);
-    $("speaker").textContent = ""; $("text").textContent = "櫃台上壓著縣衙今早送來的告示。";
-    setActions([]);
-    await openDoc(noticeHtml());
+    if (cfg.final) {                                    // 攻城夜：貼的是守城令
+      $("speaker").textContent = ""; $("text").textContent = S.finalEve.edictText;
+      setActions([]);
+      await openDoc(S.finalEve.edict + `<p class="note">${S.era}${S.dates[G.night - 1]}</p>${seal("霜渡\n縣印", false)}`);
+    } else if (arrivals.length) {                       // 沒有人叩門的夜，不用看告示
+      $("speaker").textContent = ""; $("text").textContent = "櫃台上壓著縣衙今早送來的告示。";
+      setActions([]);
+      await openDoc(noticeHtml());
+    }
 
     for (let i = 0; i < arrivals.length; i++) await knock(arrivals[i], i, arrivals.length);
     setGuestInfo("");
@@ -786,6 +931,7 @@
     $("hud").classList.add("hidden");
     await fadeTo(async () => setScene("loc_hall.jpg"));
     await narrate([G.mugwort ? "夜深了。\n艾草的煙在樓裡慢慢散開。" : "夜深了。\n你吹熄了大堂的燈。"]);
+    await knownDeal();
     if (massacreCheck()) return ending("massacre");
     await resolvePlot();
 
@@ -836,7 +982,10 @@
     const pool = active().filter(p => A.chars[p.id].eyes).flatMap(p => p.fake ? [p, p] : [p]);
     const dreamChance = Math.min(0.6, 0.15 + (100 - G.sanity) / 200);
     if (pool.length && Math.random() < dreamChance) {
-      const d = pick(pool);
+      G.dreamt = G.dreamt || [];
+      const fresh = pool.filter(p => !G.dreamt.includes(p.id) && !p.known);
+      const d = pick(fresh.length ? fresh : pool);
+      G.dreamt.push(d.id);
       await narrate(["你睡著了。\n你做了一個夢。"]);
       setScene(`event_${artOf(d.id)}.jpg`);
       SFX.sting();
@@ -875,7 +1024,10 @@
     const C = S.crowd;
     if (G.quarrel && G.quarrel.night < G.night + 1) {
       const x = P(pick([G.quarrel.a, G.quarrel.b]));
-      if (x && x.status === "in") { leaveInn(x, "left"); lines.push(C.quarrel.leave.replace(/\{x\}/g, name(x))); }
+      if (x && x.status === "in") {
+        if (S.people[x.id].kind === "staff") (G.staffWant = G.staffWant || []).push(x.id);
+        else { leaveInn(x, "left"); lines.push(C.quarrel.leave.replace(/\{x\}/g, name(x))); }
+      }
       G.quarrel = null;
     }
     if (G.theft) {
@@ -926,10 +1078,15 @@
 
     G.refusedLast.forEach(p => {
       const d = S.people[p.id];
-      const t = p.returnNight ? pick(R().neutral).replace(/\{n\}/g, d.name) : p.fake ? d.refusedFake : d.refusedReal;
+      const t = (p.returnNight ? null : p.fake ? d.refusedFake : d.refusedReal) || pick(R().neutral).replace(/\{n\}/g, d.name);
       lines.push(`昨夜被你擋在門外的${d.name}——\n${t}`);
     });
 
+    Object.values(G.people).filter(p => p.hanEscape && p.status === "locked").forEach(p => {
+      p.hanEscape = null; leaveInn(p, "left");
+      lines.push(S.hanCall.escape);
+      const h = P("han"); if (h) note(h, S.hanCall.escapeNote, 3);
+    });
     const stay = G.noLeave; G.noLeave = false;
     if (G.ferry) {
       G.ferry = false;
@@ -938,7 +1095,10 @@
     }
     if (!stay) G.griefQueue.forEach(({ id, text }) => {
       const o = P(id);
-      if (o && o.status === "in") { leaveInn(o, "left"); lines.push(text); }
+      if (o && o.status === "in") {
+        if (S.people[id].kind === "staff") (G.staffWant = G.staffWant || []).push(id);
+        else { leaveInn(o, "left"); lines.push(text); }
+      }
     });
     if (!stay) G.griefQueue = [];
 
@@ -951,25 +1111,56 @@
       G.pendingLeave = false;
     }
 
+    // 房錢：依身分付現、以工抵租、幫忙做事、跑腿
     const payers = active().filter(p => ["guest", "passer"].includes(S.people[p.id].kind));
-    const paper = payers.filter(p => p.fake).length;
-    const real = payers.length - paper;
-    const gain = real * E.roomRate;
-    let ledger = `你在櫃台點收昨夜的房錢：${payers.length} 位客人，共 ${payers.length * E.roomRate} 文。`;
-    if (paper) ledger += `\n可是有 ${paper * E.roomRate} 文……摸起來是紙做的。\n樓裡有人付的是冥錢。`;
-    else if (payers.length) ledger += "\n每一枚都是真銅錢。";
+    let cash = 0, paperAmt = 0, cashCount = 0;
+    const payNotes = [];
+    // 第一次寫完整的一句；之後同一種付法的人合成一句（畫皮做事不對勁的描述每次都寫，那是線索）
+    G.paySeen = G.paySeen || {};
+    const again = { labor: [], help: [], errand: [] };
+    let helpFood = 0;
+    const note1 = (p, t, type) => { if (G.paySeen[p.id]) again[type].push(p); else { G.paySeen[p.id] = true; payNotes.push(t.replace(/\{n\}/g, name(p))); } };
+    payers.forEach(p => {
+      const pay = (S.pay || {})[p.id];
+      if (!pay || pay.type === "labor") {
+        const c = pay ? pay.coins : E.roomRate;
+        cashCount++;
+        if (p.fake) paperAmt += c;
+        else {
+          cash += c;
+          if (pay) {
+            const done = pay.doneFlag && G.flags[pay.doneFlag];
+            if (done && !G.paySeen[p.id + ":done"]) { G.paySeen[p.id + ":done"] = true; payNotes.push(pay.textDone); }
+            else if (!G.paySeen[p.id] && p.admittedNight === G.night - 1) payNotes.push(S.payFirst.replace(/\{n\}/g, name(p)).replace("{c}", c));   // 昨晚才到：先用身上的錢抵
+            else note1(p, pay.text, "labor");
+          }
+        }
+      } else if (pay.type === "help") {
+        if (p.fake) payNotes.push(pay.fakeText);
+        else { G.food = (G.food || 0) + (pay.food || 1); helpFood += pay.food || 1; note1(p, pay.text, "help"); }
+      } else if (pay.type === "errand") { if (p.fake) { if (!p.known) payNotes.push(pay.fakeText); } else note1(p, pay.text, "errand"); }
+    });
+    const RP = S.payRepeat, list = ps => ps.map(name).join("、");
+    if (again.labor.length) payNotes.push(RP.labor.replace("{l}", list(again.labor)));
+    if (again.help.length) payNotes.push(RP.help.replace("{l}", list(again.help)).replace("{c}", again.help.reduce((a, p) => a + (S.pay[p.id].food || 1), 0)));
+    if (again.errand.length) payNotes.push(RP.errand.replace("{l}", list(again.errand)));
+    const rentTotal = cash + paperAmt, gain = cash;
+    let ledger = `你在櫃台點收昨夜的房錢：${cashCount} 位客人，共 ${rentTotal} 文。`;
+    if (paperAmt) { ledger += `\n可是有 ${paperAmt} 文……摸起來是紙做的。\n樓裡有人付的是冥錢。你把紙錢收進櫃台的抽屜。`; G.paper = (G.paper || 0) + paperAmt; }
+    else if (cashCount) ledger += "\n每一枚都是真銅錢。";
     lines.push(ledger);
-    G.stats.paper += paper * E.roomRate;
-    (G.ledger = G.ledger || []).push({ date: S.dates[G.night - 1], total: payers.length * E.roomRate, paper: paper * E.roomRate });
+    if (payNotes.length) lines.push(payNotes.join("\n"));
+    G.stats.paper += paperAmt;
+    (G.ledger = G.ledger || []).push({ date: S.dates[G.night - 1], total: rentTotal, paper: paperAmt });
 
-    const q = P("qin"), qinHelp = q && q.status === "in" && !q.fake;
-    const upkeep = G.famine ? Math.round(E.upkeep * (qinHelp ? 1.5 : 2)) : E.upkeep;
-    G.coins += gain - upkeep;
-    let money = `扣掉伙食燈油 ${upkeep} 文${G.famine ? `（斷糧，${S.famine.morning}）` : ""}`;
-    if (E.taxNights.includes(G.night)) { G.coins -= E.tax; money += `，再繳縣衙稅銀 ${E.tax} 文`; }
-    lines.push(`${money}，\n你手上還剩 ${G.coins} 文。`);
+    G.coins += gain;
+    let money = "";
+    if (E.taxNights.includes(G.night)) { G.coins -= E.tax; money = `繳了縣衙稅銀 ${E.tax} 文，`; }
+    lines.push(`${money}你手上還有 ${G.coins} 文。`);
 
     await narrate(lines);
+    if (await staffStay()) return;
+    if (await mindCheck()) return;
     if (G.wrongKills >= 2) return ending("jailed");
     if (G.coins < 0) return ending("seized");
 
@@ -986,12 +1177,13 @@
     Object.keys(S.locations).forEach(l => count[l] = 0);
     shuffle(inside()).forEach(p => {
       if (p.status === "locked") { p.loc = "woodshed"; count.woodshed++; return; }
+      if (p.hurt && S.locations[roomOf(p)]) { p.loc = roomOf(p); count[p.loc]++; return; }     // 傷著、病著：躺在房裡
       const prefs = p.fake && Math.random() < 0.6 ? S.fakePrefs : S.people[p.id].prefs;
       const want = [pick(prefs), ...prefs, "hall"].find(l => count[l] < S.locations[l].cap);
       p.loc = want || "hall"; count[p.loc]++;
     });
     // 有劇情要發生的兩人，白天常會湊到同一個地方
-    const sc = S.scenes.find(s => ready(s) && s.who.every(w => P(w) && P(w).status === "in"));
+    const sc = S.scenes.find(s => ready(s) && s.who.every(w => P(w) && P(w).status === "in" && !P(w).hurt));
     if (sc && Math.random() < 0.8) {
       const first = P(sc.who[0]);
       const others = sc.who.slice(1).map(P).filter(p => p.loc !== first.loc);
@@ -1018,7 +1210,7 @@
     G.tired = false;
     G.loc = "hall"; G.sel = null;
     assignLocations();
-    makePhantom();
+    G.phantom = null;
     SFX.setUnease(active().filter(p => p.fake).length / (inside().length + 1) * 2);
     $("hud").classList.remove("hidden");
     updateTopbar();
@@ -1031,7 +1223,14 @@
     if (G.crowdAngry) { G.crowdAngry = false; await assembly(true); }   // 出了人命，大家自己聚到大廳
     if (!G.dog && G.night >= S.dog.dayFound) { G.dog = { alive: true }; await say("", S.dog.found, true); await say("", TR().dogLine, true); truthClue("dog"); }
     await truthLayer2();
+    // 看過墳、還沒問秦嬸，秦嬸就不在了：自己想通（避免主線卡死）
+    { const q = P("qin"), tr = G.truth;
+      if (tr && tr.grave && tr.layer === 2 && !(q && q.status === "in" && !q.fake)) { await say("", TR().selfThird, true); await truthLayer3(); } }
     await dayEvent();
+    if (G.phase !== "day") return;
+    const gone = pickAway();
+    if (gone.length) await say("", S.outing.announce.replace("{l}", gone.map(name).join("、")), true);
+    makePhantom();
     autoSave("day");
     await showLocation();
   }
@@ -1109,16 +1308,17 @@
     const C = S.crowd.quarrel, q = G.quarrel, a = P(q.a), b = P(q.b);
     spend(); setActions([]);
     const t = x => x.replace(/\{a\}/g, name(a)).replace(/\{b\}/g, name(b));
-    const c = await choose("要怎麼調解？", [{ label: t(C.sideA), value: "a" }, { label: t(C.sideB), value: "b" }, { label: C.wine, value: "w", disabled: G.coins < 20 }]);
+    const c = await choose("要怎麼調解？", [{ label: t(C.sideA), value: "a" }, { label: t(C.sideB), value: "b" }, { label: C.wine, value: "w", disabled: G.coins < E.winePrice }]);
     G.quarrel = null;
     if (c === "w") {
-      G.coins -= 20; updateTopbar();
+      G.coins -= E.winePrice; updateTopbar();
       const avg = (Math.max(0, a.affection) + Math.max(0, b.affection)) / 2;
       if (Math.random() < 0.5 + avg * 0.1) { affect(a, 1); affect(b, 1); await say("", t(C.wineOk), true); }
       else { await say("", t(C.wineFail), true); [a, b].forEach(x => { if (Math.random() < 0.5) G.griefQueue.push({ id: x.id, text: C.leave.replace(/\{x\}/g, name(x)) }); }); }
     } else {
       const loser = c === "a" ? b : a;
       affect(loser, -2);
+      if (S.locations[roomOf(loser)]) loser.loc = roomOf(loser);
       await say("", C.sided.replace(/\{x\}/g, name(loser)), true);
       if (Math.random() < 0.5) G.griefQueue.push({ id: loser.id, text: C.leave.replace(/\{x\}/g, name(loser)) });
     }
@@ -1150,8 +1350,9 @@
     if (B.famine === G.night && !G.famine) {
       G.famine = true;
       await say("斷糧", S.famine.start, true);
-      const q = P("qin");
-      if (q && q.status === "in" && !q.fake) await say(name(q), S.famine.qinHelp, true);
+      const ck = cookOf();
+      if (ck && !ck.fake && ck.id === "qin") await say(name(ck), S.famine.qinHelp, true);
+      else if (ck && !ck.fake && ck.id === "yagu") await say("", S.famine.yaguHelp, true);
     }
   }
   // 假援軍：一份公文，真假各半
@@ -1190,7 +1391,30 @@
     G.phantom = null;
     if (Math.random() > S.phantom.chance) return;
     const empty = Object.keys(S.spots).filter(l => l !== "woodshed" && !inside().some(p => p.loc === l));
-    if (empty.length) G.phantom = { loc: pick(empty), done: false };
+    if (!empty.length) return;
+    const loc = pick(empty), r = Math.random();
+    const ppl = active().filter(p => p.loc !== "woodshed" && !p.away);
+    if (r < 0.5 && ppl.length) {                     // 某個人一早就躲在那裡：其他地方都找不到他
+      const p = pick(ppl);
+      p.hideFrom = p.loc; p.loc = loc; p.hiding = true;
+      G.phantom = { loc, done: false, kind: "person", who: p.id };
+    } else G.phantom = { loc, done: false, kind: r < 0.8 ? "nothing" : "critter" };
+  }
+  const hidingNow = p => !!p.hiding;
+  function unhide(p) { p.hiding = false; p.hideFrom = null; }
+  // 黃昏還沒去查看：藏著的人自己走出來
+  function phantomDusk() {
+    const ph = G.phantom;
+    if (!ph || ph.done || ph.kind !== "person" || !isDusk()) return "";
+    ph.done = true;
+    const p = P(ph.who);
+    if (!p || !p.hiding) return "";
+    const s = S.spots[ph.loc];
+    unhide(p);                                       // 他就從那個角落走出來，留在那裡
+    if (p.status !== "in") return "";
+    const PH = S.phantom, mute = S.mute && p.id === S.mute.id;
+    const t = G.loc !== ph.loc ? PH.duskOutAway.replace("{l}", S.locations[ph.loc].name) : mute ? PH.duskOutMute : PH.duskOut;
+    return t.replace(/\{n\}/g, name(p)).replace(/\{s\}/g, s);
   }
   const phantomHere = () => G.phantom && !G.phantom.done && G.phantom.loc === G.loc;
 
@@ -1205,22 +1429,24 @@
   async function checkPhantom() {
     const ph = G.phantom; ph.done = true;
     setActions([]);
-    const s = S.spots[G.loc], ppl = active().filter(p => p.loc !== "woodshed");
-    const r = Math.random();
-    if (r < 0.5 && ppl.length) {
-      const p = pick(ppl);
+    const s = S.spots[G.loc], ppl = active().filter(p => p.loc !== "woodshed" && !p.away && !p.hiding);   // 出門的人不在樓裡
+    const hid = ph.kind === "person" ? P(ph.who) : null;
+    if (hid && hid.hiding && hid.status === "in") {
+      const p = hid;
       SFX.jolt(); jumpOverlay(`fig_${artOf(p.id)}.png`);
-      p.loc = G.loc;                                          // 那個人真的在這裡
+      unhide(p);                                              // 他一早就躲在這裡
       G.sanity -= 3;
       await sleep(500);
       const txt = p.id === S.mute.id && !p.fake ? S.mute.phantom : pick(p.fake ? S.phantom.personFake : S.phantom.personReal);
       await say("", fill(txt, p).replace(/\{s\}/g, s), true);
-    } else if (r < 0.8) {
+    } else if (ph.kind !== "critter") {
+      if (hid) unhide(hid);
       const p = pick(ppl.length ? ppl : Object.values(G.people).filter(q => q.status !== "out"));
       SFX.jolt(); if (p) jumpOverlay(`fig_${artOf(p.id)}.png`, true);
       G.sanity -= 5;
       await sleep(450);
       await say("", pick(S.phantom.nothing).replace(/\{s\}/g, s), true);
+      G.phantomAfter = true;                                  // 下一幕接著說，不要突兀地寫「一個人也沒有」
     } else {
       SFX.lamp();
       await say("", pick(S.phantom.critter).replace(/\{s\}/g, s), true);
@@ -1298,8 +1524,8 @@
     const c = P(pl.culprit);
     const occupants = active().filter(p => !p.fake && p !== c && roomOf(p) === pl.room);
     if (!occupants.length) { G.plot = null; return; }               // 那間房已經沒有活人了
-    if (c.status === "locked") { G.plot = null; G.sanity = Math.min(100, G.sanity + 5); return narrate([fillPlot(S.plot.foiledLocked)]); }
-    if (c.status !== "in") { G.plot = null; return narrate([fillPlot(S.plot.foiledGone)]); }
+    if (c.status === "locked") { const t = fillPlot(S.plot.foiledLocked); G.plot = null; G.sanity = Math.min(100, G.sanity + 5); return narrate([t]); }
+    if (c.status !== "in") { const t = fillPlot(S.plot.foiledGone); G.plot = null; return narrate([t]); }
     if (G.mugwort) { pl.killNight++; return narrate([fillPlot(S.plot.foiledMugwort)]); }
     if (pl.guarded) {                                               // 你守住了，還瞥見了兇手的一個特徵
       const t = S.traits[c.id] || {}, Gl = S.plot.glimpse;
@@ -1388,27 +1614,28 @@
       const d = document.createElement("div");
       d.className = "fig self"; d.style.height = "70%"; d.style.left = "14%";
       d.innerHTML = `<img src="assets/fig_${pick(Object.keys(A.chars))}.png" alt=""><span class="tag">${TR().selfFig}</span>`;
-      d.addEventListener("click", async e => { e.stopPropagation(); d.remove(); SFX.jolt(); setActions([]); await say("", TR().selfText, true); truthClue("self"); await showLocation(); });
+      d.addEventListener("click", async e => { e.stopPropagation(); if (busy()) return; d.remove(); SFX.jolt(); setActions([]); await say("", TR().selfText, true); truthClue("self"); await showLocation(); });
       box.appendChild(d);
     }
     if (G.loc === "yard" && dogOk()) {
       const d = document.createElement("div");
       d.className = "fig dog"; d.style.height = "24%"; d.style.left = "86%";
       d.innerHTML = `<img src="assets/fig_heizi.png" alt=""><span class="tag">${S.dog.tag}</span>`;
-      d.addEventListener("click", e => { e.stopPropagation(); dogMenu(); });
+      d.addEventListener("click", e => { e.stopPropagation(); if (!busy()) dogMenu(); });
       box.appendChild(d);
     }
-    const here = inside().filter(p => p.loc === G.loc);
+    const here = inside().filter(p => p.loc === G.loc && !hidingNow(p));
     const n = here.length;
     const h = n <= 3 ? 74 : n <= 5 ? 62 : 52;
     here.forEach((p, i) => {
       const d = document.createElement("div");
       d.className = "fig" + (G.sel === p.id ? " sel" : "") + (p.known ? " known" : "");
+      d.dataset.id = p.id;
       d.style.height = h + "%";
       d.style.left = ((i + 1) / (n + 1)) * 100 + "%";
       const ev = p.evidence && !p.known && p.status === "in" ? `（${S.plot.evidenceTag}）` : "";
       d.innerHTML = `<img src="assets/${p.known ? `fig_${artOf(p.id)}_fake.png` : `fig_${artOf(p.id)}.png`}" alt=""><span class="tag">${name(p)}${p.known ? "（畫皮）" : ""}${p.hurt ? `（${S.crowd.tag[p.hurt.type]}）` : ""}${ev}${p.status === "locked" ? "（關押中）" : ""}</span>`;
-      d.addEventListener("click", e => { e.stopPropagation(); selectPerson(p); });
+      d.addEventListener("click", e => { e.stopPropagation(); if (!busy()) selectPerson(p); });
       box.appendChild(d);
     });
     return here;
@@ -1452,7 +1679,7 @@
       const b = document.createElement("button");
       b.className = "town-spot"; b.textContent = label; b.title = label;
       b.style.left = x + "%"; b.style.top = y + "%";
-      b.addEventListener("click", e => { e.stopPropagation(); fn(); });
+      b.addEventListener("click", e => { e.stopPropagation(); if (!busy()) fn(); });
       box.appendChild(b);
     };
     if (!G.townAt) {
@@ -1464,10 +1691,78 @@
     const d = document.createElement("div");
     d.className = "fig"; d.style.height = "74%"; d.style.left = "50%";
     d.innerHTML = `<img src="assets/fig_${pl.npc}.png" alt=""><span class="tag">${npc.name}</span>`;
-    d.addEventListener("click", e => { e.stopPropagation(); townChat(pl.npc); });
+    d.addEventListener("click", e => { e.stopPropagation(); if (!busy()) townChat(pl.npc); });
     box.appendChild(d);
+    awayAt(G.townAt).forEach((p, i) => {                // 出門的客人
+      const f = document.createElement("div");
+      f.className = "fig"; f.style.height = "66%"; f.style.left = [22, 78, 10, 90][i % 4] + "%";
+      f.innerHTML = `<img src="assets/fig_${artOf(p.id)}.png" alt=""><span class="tag">${name(p)}</span>`;
+      f.addEventListener("click", e => { e.stopPropagation(); if (!busy()) townGuest(p); });
+      box.appendChild(f);
+    });
+  }
+  // ---------- 出門的客人 ----------
+  const awayAt = pid => active().filter(p => p.away && (p.awayFake ? pid === "grave" && isDusk() : p.away === pid));
+  function pickAway() {
+    const O = S.outing;
+    if (G.night < O.fromNight) return [];
+    const busy = new Set();
+    const sc = S.scenes.find(s => ready(s) && s.who.every(w => P(w) && P(w).status === "in"));   // 今天要談事情的那兩人留在樓裡
+    if (sc) sc.who.forEach(w => busy.add(w));
+    const pool = active().filter(p => O.places[p.id] && p.met && !p.hurt && !p.away && !p.hiding && !p.known && !busy.has(p.id));
+    if (!pool.length || active().length < 4) return [];       // 樓裡人太少就不出門
+    const n = Math.random() < 0.5 ? 1 : 2, chosen = [];
+    const sp = pool.filter(p => O.special[p.id] && !(G.outSpecial || {})[p.id] && !p.fake);
+    if (sp.length && Math.random() < 0.5) chosen.push(pick(sp));
+    shuffle(pool).forEach(p => { if (chosen.length < n && !chosen.includes(p)) chosen.push(p); });
+    chosen.forEach(p => {
+      p.awayFake = p.fake && Math.random() < O.fakeGrave;
+      p.away = p.awayFake ? "grave" : O.places[p.id];
+      p.awayLoc = p.loc; p.loc = "town";
+    });
+    return chosen;
+  }
+  function comeHome() {
+    Object.values(G.people).forEach(p => { if (p.hiding) { p.loc = p.hideFrom || "hall"; unhide(p); } });
+    Object.values(G.people).forEach(p => {
+      if (!p.away) return;
+      p.away = null; p.awayFake = false;
+      if (p.loc === "town") p.loc = p.awayLoc || "hall";
+    });
+  }
+  function townGuest(p) {
+    if (!dayOpen() || !G.townAt) return;
+    const O = S.outing, talked = (G.townTalk || {})[p.id] === G.night;
+    const sp = !p.fake && O.special[p.id] && !(G.outSpecial || {})[p.id] && O.places[p.id] === G.townAt ? O.special[p.id] : null;
+    setActions([
+      { label: talked ? O.chatDone : O.chatLabel, disabled: talked, fn: async () => {
+        setActions([]); (G.townTalk = G.townTalk || {})[p.id] = G.night;
+        if (p.awayFake) { SFX.jolt(); G.sanity -= 3; note(p, O.fakeNote, 2); await say("", O.fakeLine.replace(/\{n\}/g, name(p)), true); }
+        else { dailyAffect(p, 1); await say(name(p), O.lines[p.id] || "……", true); }
+        townGuest(p);
+      } },
+      ...(sp ? [{ label: sp.label, cls: "quest", fn: () => townSpecial(p, sp) }] : []),
+      "sep", { label: O.back, fn: () => showTown(" ") }
+    ], true);
+    say(`${name(p)}　${hearts(p.affection)}`, `你在${T().places[G.townAt].name}遇到了${name(p)}。`);
+  }
+  async function townSpecial(p, sp) {
+    setActions([]);
+    (G.outSpecial = G.outSpecial || {})[p.id] = true;
+    await playLines(sp.intro);
+    const o = await choose(sp.label, sp.opts.map(x => ({ label: x.label, value: x, disabled: x.coins && G.coins < -x.coins })));
+    if (o.coins) { G.coins += o.coins; updateTopbar(); }
+    if (o.sanity) G.sanity = Math.min(100, G.sanity + o.sanity);
+    if (o.dossier) G.hanFile = true;
+    await playLines(o.text);
+    if (o.aff) affect(p, o.aff);
+    if (o.clue) truthClue(o.clue);
+    townGuest(p);
   }
   async function goOut() {
+    G.sel = null; clearFigures(); closePanel();
+    const go = await choose(T().goAsk, [{ label: T().goYes, value: true }, { label: T().goNo, value: false }]);
+    if (!go) return showLocation();
     G.out = true; G.townAt = null; G.sel = null; G.townVisits = 0;
     setActions([]); clearFigures(); closePanel();
     await say("", T().leaveText, true);
@@ -1476,16 +1771,23 @@
   }
   async function showTown(text) {
     if (!dayOpen()) return;
+    if (!G.out) return showLocation(text);              // 已經回到樓裡：不要把鎮上的畫面疊上來
+    ensureScene(G.townAt ? townBg(G.townAt) : "town_map.jpg");
+    waitingSay = 0;
     renderFigures();
     if (!G.townAt) {
       const noAp = G.ap <= 0;
       setActions([...Object.entries(T().places).map(([pid, pl]) => ({ label: `${pl.name}（1 行動）`, disabled: noAp, fn: () => enterPlace(pid) })),
         "sep", { label: T().backLabel, fn: backToInn }], true);
+      coach("town");
+      if (isDusk()) G.duskTold = G.night;
       await say(T().mapTitle, text || (isDusk() ? T().mapDusk + "\n" : "") + T().mapText);
     } else {
       const pid = G.townAt, pl = T().places[pid];
       setActions([...placeActions(pid), "sep", { label: T().leavePlace, fn: leavePlace }], true);
-      await say(pl.name, text || (isDusk() ? pl.night : pl.day));
+      if (awayAt(pid).length) coach("town");
+      const dusk = isDusk() && G.duskTold !== G.night ? (G.duskTold = G.night, T().mapDusk + "\n") : "";
+      await say(pl.name, text || (isDusk() ? dusk + pl.night : pl.day));
     }
     if (G.ap <= 0 && !G.townAt) await outOfTime();
   }
@@ -1514,7 +1816,7 @@
     const v = G.townVisits || 0; G.townVisits = 0;
     let msg = T().backText;
     if (v && Math.random() < 1 - Math.pow(1 - T().trouble, v)) {
-      const pool = active().filter(p => !p.hurt);
+      const pool = active().filter(p => !p.hurt && !p.away);
       if (!G.quarrel && pool.length >= 2 && Math.random() < 0.5) {
         const [a, b] = shuffle(pool);
         G.quarrel = { a: a.id, b: b.id, night: G.night };
@@ -1522,7 +1824,8 @@
       } else {
         const c = Math.min(G.coins, 10 + Math.floor(Math.random() * 3) * 10);
         G.coins -= c; updateTopbar();
-        msg += "\n" + T().troubleTheft.replace(/\{c\}/g, c);
+        const wit = ["afu", "qin", "tou"].map(P).find(o => o && o.status === "in" && !o.hurt && !o.known);
+        msg += "\n" + T().troubleTheft.replace(/\{c\}/g, c).replace("{w}", wit ? T().theftWho.replace("{n}", name(wit)) : T().theftNone);
       }
     }
     await say("", msg, true);
@@ -1534,7 +1837,10 @@
     G.townChat = G.townChat || {};
     const i = G.townChat[npc] || 0;
     G.townChat[npc] = i + 1;
-    say(d.name, d.chat[i % d.chat.length]);
+    // 剛剛可能點過出門的客人：下方換回這個地點本身的選項，不要留著那個人的選單
+    setActions([...placeActions(G.townAt), "sep", { label: T().leavePlace, fn: leavePlace }], true);
+    const after = d.chatAfter && (i >= d.chat.length || (npc === "meng" && G.truth && G.truth.layer >= 3));
+    say(d.name, after ? freshPick("town:" + npc, d.chatAfter) : d.chat[i % d.chat.length]);
     if (i % d.chat.length === d.chat.length - 1) truthClue(npc);
   }
   // 從樓裡的人挑一個（打聽、查戶籍用）
@@ -1546,7 +1852,7 @@
   function placeActions(pid) {
     const t = T(), dusk = isDusk(), pl = t.places[pid];
     const act = (label, key, fn, extra = {}) => ({ label, disabled: townDone(key) || extra.disabled, fn: async () => { setActions([]); const r = await fn(); if (r !== false) markTown(key); await showTown(" "); } });
-    const chat = { label: `${t.chatLabel}（${S.townPeople[pl.npc].name}）`, fn: () => townChat(pl.npc) };
+    const chat = { label: `${t.chatLabel}（${S.townPeople[pl.npc].name}・不花行動）`, fn: () => townChat(pl.npc) };
     if (pid === "market") return [
       { label: t.shopLabel, fn: () => openShop("market") },
       dusk ? act(t.rumorLabel, "rumor", async () => {
@@ -1565,7 +1871,24 @@
       }, { disabled: G.coins < t.boatPrice }),
       chat
     ];
+    const rate = t.paperRate || 5, paperC = Math.floor((G.paper || 0) / rate);
+    const exchange = { label: paperC > 0 ? t.paperLabel.replace("{p}", paperC * rate).replace("{c}", paperC) : t.paperNone, disabled: paperC <= 0, fn: async () => {
+      setActions([]);
+      G.paper -= paperC * rate; G.coins += paperC; updateTopbar();
+      await say("老溫", t.paperDo.replace(/\{c\}/g, paperC), true);
+      if (!G.paperAsked) { G.paperAsked = true; await say("老溫", t.paperAsk, true); }
+      await showTown(" ");
+    } };
+    const O = S.outing, dossier = G.hanFile && !G.hanFileDone ? [{ label: O.dossierLabel, cls: "quest", fn: async () => {
+      setActions([]); G.hanFileDone = true;
+      await playLines(O.dossierDone);
+      G.coins += O.dossierCoins; updateTopbar();
+      const h = P("han"); if (h) affect(h, O.dossierAff);
+      await showTown(" ");
+    } }] : [];
     if (pid === "temple") return dusk ? [
+      ...dossier,
+      exchange,
       act(t.trialLabel, "trial", async () => {
         G.sanity -= 10; SFX.sting();
         await say("城隍夜審", t.trial, true);
@@ -1584,6 +1907,8 @@
         G.coins -= t.incensePrice; G.sanity = Math.min(100, G.sanity + 15); updateTopbar();
         await say("", t.incense, true);
       }, { disabled: G.coins < t.incensePrice }),
+      ...dossier,
+      exchange,
       chat
     ];
     const tr = G.truth;
@@ -1659,13 +1984,14 @@
     if (type === "sex") return C.sex.replace("{v}", t.sex);
     if (type === "age") return C.age[t.age];
     if (type === "local") return C.local[String(!!t.local)];
-    if (type === "night") return C.night.replace("{v}", arrivalNight(m));
+    if (type === "night") return C.night.replace("{v}", (P(m) && P(m).knockNight) || arrivalNight(m));
     const r = S.people[m].room;
     return C.room.replace("{v}", bedName(r || "dorm"));
   }
   function nextClue() {
     if (!G.master || G.masterExposed) return null;
-    const left = ["sex", "age", "local", "night", "room"].filter(t => !G.clueTypes.includes(t));
+    const mp = P(G.master);
+    const left = ["sex", "age", "local", "night", "room"].filter(t => !G.clueTypes.includes(t) && !(t === "room" && !(mp && mp.admittedNight)));
     if (!left.length) return null;
     const type = pick(left);
     G.clueTypes.push(type);
@@ -1686,7 +2012,7 @@
     if (G.loc !== "hall") await goTo("hall", true);
     const A_ = S.assembly;
     await say("議事", auto ? A_.afterMurder : A_.open, true);
-    const npcs = active();
+    const npcs = active().filter(p => !p.away && !p.hiding && !p.hurt);
     if (npcs.length < 3) { await say("", A_.nobody, true); return showLocation(); }
     // 親眼看過你釘死畫皮的人，會先站出來替你說話
     const voucher = npcs.find(p => p.vouch && !p.fake);
@@ -1700,7 +2026,7 @@
         const reals = others.filter(p => !p.fake);
         if (!reals.length) continue;
         b = pick(reals);
-        line = pick(A_.accuseFake).replace(/\{b\}/g, name(b));
+        line = freshPick("accuseFake:" + G.night, A_.accuseFake).replace(/\{b\}/g, name(b));
         if (Math.random() < 0.35) line += "\n" + pick(A_.fakeTell).replace(/\{a\}/g, name(a));
       } else {
         const culprit = G.plot && P(G.plot.culprit);
@@ -1714,9 +2040,9 @@
         if (!b) continue;
         if (grudge.includes(b) && !b.fake && Math.random() < 0.7) line = pick(A_.grudge).replace(/\{b\}/g, name(b));
         else {
-          const own = S.people[b.id].dayTells || [];
-          const reason = b.fake && Math.random() < 0.6 ? fill(pick([...S.dayTells, ...own]), b) : pick(A_.reasons).replace(/\{b\}/g, name(b));
-          line = pick(A_.accuseReal).replace(/\{b\}/g, name(b)).replace("{r}", reason);
+          const reason = b.fake && Math.random() < 0.6 ? fill(pick(tellsOf(b)), b) : pick(A_.reasons).replace(/\{b\}/g, name(b));
+          const forms = A_.accuseReal.filter(f => !(S.people[a.id].noEyes && f.includes("看見")));
+          line = freshPick("accuse:" + G.night, forms).replace(/\{b\}/g, name(b)).replace("{r}", reason);
         }
       }
       votes.set(b, (votes.get(b) || 0) + 1);
@@ -1808,9 +2134,9 @@
     if (step.truth && !(who && who.fake)) truthClue(step.truth);
     if (step.memory) await remember();
     if (step.choices) {
-      const opts = step.choices.map(c => ({ label: c.label, value: c }));
+      const opts = step.choices.filter(c => !c.needIn || hereNow(c.needIn)).map(c => ({ label: c.label, value: c }));
       const c = await choose("你要怎麼回答？", opts);
-      if (c.lover) addLover(q.owner);
+      st.choice = step.choices.indexOf(c);
       if (c.flag) G.flags[c.flag] = true;
       if (c.sanity) G.sanity = Math.min(100, G.sanity + c.sanity);
       Object.entries(c.aff || {}).forEach(([id, n]) => affect(P(id), n));
@@ -1819,7 +2145,7 @@
       if (c.coins) { G.coins += c.coins; updateTopbar(); }
       await playLines(c.lines);
       (c.leave || []).forEach(id => { const q = P(id); if (q) { q.leftReason = "special"; leaveInn(q, "left"); } });
-      if (c.lover && await jealousy(owner)) return;
+      if (c.lover) await loveUp(P(q.owner), 2);
     }
     if (step.flag) G.flags[step.flag] = true;
     if (step.sanity) G.sanity = Math.max(0, Math.min(100, G.sanity + step.sanity));
@@ -1827,12 +2153,26 @@
     if (step.after) await playLines(step.after);
     if (step.clue) await addClue();
     st.step++;
-    if (st.step >= q.steps.length) { st.done = true; G.stats.quests++; }
+    if (st.step >= q.steps.length) { st.done = true; st.doneNight = G.night; G.stats.quests++; await questReward(q, st); }
     await afterAction(who);
   }
 
+  async function questReward(q, st) {
+    const QR = S.questReward, B = QR.base, X = QR.extra[q.id] || {}, C = (X.choice || {})[st.choice] || {};
+    const owner = P(q.owner), parts = [];
+    if (owner && B.aff) { owner.affection += B.aff; parts.push(`${name(owner)}好感 +${B.aff}`); }
+    const san = (B.sanity || 0) + (X.sanity || 0) + (C.sanity || 0);
+    if (san) { G.sanity = Math.min(100, G.sanity + san); parts.push(`心神 +${san}`); }
+    const coins = (X.coins || 0) + (C.coins || 0);
+    if (coins) { G.coins += coins; parts.push(`得到 ${coins} 文`); }
+    const food = (X.food || 0) + (C.food || 0);
+    if (food) { G.food = (G.food || 0) + food; parts.push(`糧食 +${food}`); }
+    Object.entries({ ...(X.item || {}), ...(C.item || {}) }).forEach(([k, n]) => { G.items[k] = Math.min(capOf(k), G.items[k] + n); parts.push(`${S.items[k].name} +${n}`); });
+    updateTopbar();
+    if (parts.length) await say("", QR.summary.replace("{r}", parts.join("、")), true);
+  }
   async function porridgeTest() {
-    const X = S.porridge, ppl = active();
+    const X = S.porridge, ppl = active().filter(q => !q.away);
     const refused = ppl.filter(q => q.fake && Math.random() < 0.7);
     const drank = ppl.filter(q => !refused.includes(q));
     if (drank.length) await say("", X.drank.replace("{names}", drank.map(name).join("、")), true);
@@ -1854,7 +2194,7 @@
     G.lover = live.length ? live[0].id : (G.lovers[0] || null);
   }
   function addLover(id) {
-    if (!G.lovers.includes(id)) G.lovers.push(id);
+    if (!G.lovers.includes(id)) { G.lovers.push(id); (G.giftDay = G.giftDay || {})[id] = G.night; }   // 禮物從隔天開始
     const q = P(id); q.love = Math.max(loveOf(q), RM().confessAt);
     refreshLover();
   }
@@ -1870,35 +2210,73 @@
     const play = async idx => {
       if (!ev[idx]) return;
       if (p.fake) await playLines([ev[idx][0], ["", S.fakeTwist]], { f: name(p) });
-      else await playLines(ev[idx]);
+      else await playLines(ev[idx], { h: housemates(p) });
     };
     if (before < RM().flirtAt && p.love >= RM().flirtAt) await play(0);
     if (before < RM().confessAt && p.love >= RM().confessAt) await play(1);
   }
+  // 啞姑畫的「一家人」：只畫現在還在樓裡的人（夥計優先），最多三個
+  function housemates(p) {
+    const order = ["qin", "afu", "tou", "mother", "ye", "gu"];
+    const here = inside().filter(o => o !== p && o.status === "in" && !o.known && o.met !== false)
+      .sort((a, b) => ((order.indexOf(a.id) + 1) || 99) - ((order.indexOf(b.id) + 1) || 99));
+    return here.length ? here.slice(0, 3).map(name).join("、") : "每一個她認得的客人";
+  }
   function romanceButtons(p) {
-    if (!isTarget(p) || p.status !== "in" || p.hurt) return [];
+    if (!isTarget(p) || p.status !== "in" || p.known) return [];
     const R_ = RM(), noAp = G.ap <= 0, list = [];
-    if (p.affection >= R_.talkNeed) list.push({ label: `${R_.talkLabel}（1 行動）`, cls: "love", disabled: noAp, fn: () => talkTo(p) });
-    if (loveOf(p) >= R_.flirtAt) list.push({ label: `${R_.flirtLabel}（1 行動）`, cls: "love", disabled: noAp, fn: () => flirt(p) });
+    // 戀人的禮物：每天一次、不花行動
+    if (G.lovers.includes(p.id) && S.loverGift.gifts[p.id]) {
+      const got = (G.giftDay || {})[p.id] === G.night;
+      list.push({ label: got ? S.loverGift.done : S.loverGift.label, cls: "love", disabled: got, fn: () => takeGift(p) });
+    }
+    if (p.hurt) return list;
+    const full = loveOf(p) >= R_.confessAt, cost = full ? R_.freeTag : "（1 行動）", needAp = !full && noAp;   // 情意滿了：不花行動
+    const talked = (G.talkDay || {})[p.id] === G.night;              // 談心：每人每天一次
+    if (p.affection >= R_.talkNeed) list.push({ label: talked ? R_.talkDone : `${R_.talkLabel}${cost}`, cls: "love", disabled: needAp || talked, fn: () => talkTo(p) });
+    const flirted = (G.flirtDay || {})[p.id] === G.night;           // 曖昧：每人每天一次
+    if (loveOf(p) >= R_.flirtAt) list.push({ label: flirted ? R_.flirtDone : `${R_.flirtLabel}${cost}`, cls: "love", disabled: needAp || flirted, fn: () => flirt(p) });
     if (loveOf(p) >= R_.confessAt && !G.lovers.includes(p.id)) list.push({ label: R_.confessLabel, cls: "love", disabled: noAp, fn: () => confess(p) });
     return list;
   }
+  async function takeGift(p) {
+    const LG = S.loverGift;
+    (G.giftDay = G.giftDay || {})[p.id] = G.night;
+    setActions([]);
+    if (p.fake) {
+      SFX.jolt(); note(p, LG.fakeNote, 2);
+      await say("", LG.fake[p.id], true);
+      return afterAction(p);
+    }
+    const g = freshPick("gift:" + p.id, LG.gifts[p.id]), gain = [];
+    if (g.sanity) { G.sanity = Math.min(100, G.sanity + g.sanity); gain.push(LG.gain.sanity.replace("{v}", g.sanity)); }
+    if (g.coins) { G.coins += g.coins; gain.push(LG.gain.coins.replace("{v}", g.coins)); }
+    if (g.food) G.food = (G.food || 0) + g.food;
+    updateTopbar();
+    await say("", g.text + (gain.length ? "\n" + gain.join("") : ""), true);
+    await afterAction(p);
+  }
   async function talkTo(p) {
-    spend(); setActions([]);
-    const R_ = RM();
+    const R_ = RM(), full = loveOf(p) >= R_.confessAt;
+    if (!full) spend();
+    setActions([]);
+    (G.talkDay = G.talkDay || {})[p.id] = G.night;
     if (p.fake) {
       await say(name(p), pick(R_.fakeTalk), true);
       if (Math.random() < 0.5) note(p, R_.fakeNote, 1.5);
-    } else await say(name(p), R_.talk[p.id][Math.min(4, loveOf(p))], true);
-    await loveUp(p, 1);
+    } else await say(name(p), full ? freshPick("talkFull:" + p.id, R_.talkFull[p.id]) : R_.talk[p.id][Math.min(4, loveOf(p))], true);
+    if (!full) await loveUp(p, 1);
     await afterAction(p);
   }
   async function flirt(p) {
-    spend(); setActions([]);
-    const R_ = RM();
-    await say("", p.fake ? R_.fakeFlirt.replace(/\{n\}/g, name(p)) : pick(R_.flirt[p.id]), true);
+    const R_ = RM(), full = loveOf(p) >= R_.confessAt;
+    if (!full) spend();
+    setActions([]);
+    (G.flirtDay = G.flirtDay || {})[p.id] = G.night;
+    await say("", p.fake ? R_.fakeFlirt.replace(/\{n\}/g, name(p)) : freshPick("flirt:" + p.id, R_.flirt[p.id]), true);
     if (await jealousy(p)) return;
-    await loveUp(p, 1);
+    affect(p, RM().flirtAff || 1);                                  // 曖昧也加好感（不算在閒聊、奉茶的每日上限裡）
+    if (!full) await loveUp(p, 1);
     await afterAction(p);
   }
   async function confess(p) {
@@ -2079,7 +2457,7 @@
     const clues = tr.pts.map(id => `<p>・${T0.clues[id]}</p>`).join("");
     const relics = L >= 3 ? `<h3 class="sub">${H.relic}</h3><div class="journal">${Object.entries(T0.relicNames).map(([k, n]) => `<p>${tr.relics[k] ? "✔" : "・"} ${n}</p>`).join("")}</div>` : "";
     const tell = L >= 3 && G.lovers.length ? `<p class="hint">${H.tellHint}</p>` : "";
-    return `<div class="shop">${layers}</div><p class="hint">${hint}</p>${tell}
+    return `<div class="shop">${layers}</div><p class="hint">${condText(hint)}</p>${tell}
       <h3 class="sub">${T0.cluesTitle}（${truthN()}）</h3><div class="journal">${clues || `<p>${T0.none}</p>`}</div>${relics}`;
   }
   function openJournal(tab) {
@@ -2100,7 +2478,7 @@
     } else {
       const qrows = S.quests.filter(q => G.quests[q.id] && (G.quests[q.id].step > 0 || G.quests[q.id].broken)).map(q => {
         const st = G.quests[q.id], step = q.steps[st.step];
-        const state = st.broken ? "（託付你的人，已經不記得這件事了）" : st.done ? "（已完成）" : step && step.hint ? step.hint : "";
+        const state = st.broken ? "（託付你的人，已經不記得這件事了）" : st.done ? "（已完成）" : step && step.hint ? condText(step.hint) : "";
         return `<div class="item"><span class="nm">${q.title}</span><span class="ds">${S.people[q.owner].name}・${state}</span></div>`;
       }).join("");
       const clues = G.clues.map(c => `<p>・${c}</p>`).join("");
@@ -2109,6 +2487,7 @@
       const accuseHint = G.clues.length >= 2 && !G.masterExposed ? "<p class='hint'>有把握的話，可以在「處置」裡指認門主。</p>" : "";
       body = `<h3 class="sub">託付</h3><div class="shop">${qrows || "<p>還沒有人託付你什麼。和客人多聊聊、奉杯茶吧。</p>"}</div>
         <h3 class="sub">門　主</h3><div class="journal">${clues || "<p>無面門的頭領，藏在某個人的皮裡。完成客人的託付、或釘死畫皮時，會得到線索。</p>"}${accuseHint}${G.masterExposed ? "<p>門主已經現形。</p>" : ""}</div>
+        ${(G.foodNotes || []).length ? `<h3 class="sub">${S.food.journal}</h3><div class="journal">${G.foodNotes.map(g => `<p>・${g}</p>`).join("")}</div>` : ""}
         ${(G.glimpses || []).length ? `<h3 class="sub">守夜所見</h3><div class="journal">${G.glimpses.map(g => `<p>・${g}</p>`).join("")}</div>` : ""}
         <h3 class="sub">從　前</h3><div class="journal">${past || "<p>……你不太願意去想以前的事。</p>"}</div>${lover}`;
     }
@@ -2231,7 +2610,7 @@
       { label: "客棧地圖", fn: openMap },
     ];
     const noAp = G.ap <= 0;
-    const here = active().filter(p => p.loc === G.loc);
+    const here = active().filter(p => p.loc === G.loc && !hidingNow(p));
     if (phantomHere()) list.push({ label: `查看${S.spots[G.loc]}`, fn: checkPhantom });
     if (letterLeft().includes(G.loc)) list.push({ label: S.plot.searchLabel, cls: "danger", disabled: noAp, fn: searchLetter });
     if (guardLoc() === G.loc && !G.plot.guarded) {
@@ -2241,7 +2620,6 @@
     if (G.loc === "hall" && G.night >= 2 && G.assemblyDay !== G.night && active().length >= 3)
       list.push({ label: "召集議事（1 行動）", disabled: noAp, fn: () => assembly(false) });
     list.push(...questButtons("loc:" + G.loc));
-    if (G.loc === "kitchen") list.push({ label: "採買雜貨", fn: () => openShop("kitchen") });
     if (G.loc === "counter") list.push({ label: "翻看帳本", fn: openLedger });
     if (G.loc === "counter" && G.truth.saw && G.truth.layer === 3) list.push({ label: TR().ledgerLabel, cls: "quest", fn: async () => {
       setActions([]); SFX.sting(); await playLines(TR().ledger); await truthLayer4(); await showLocation(); } });
@@ -2367,7 +2745,7 @@
 
   function openLedger() {
     const rows = inside().filter(p => S.people[p.id].kind === "guest").map(p =>
-      `<div class="item"><span class="nm">${S.people[p.id].fullName}</span><span class="ds">第 ${p.admittedNight} 夜入住・${bedName(p.room)}${p.status === "locked" ? "・關在柴房" : ""}</span></div>`).join("");
+      `<div class="item"><span class="nm">${albumName(p)}</span><span class="ds">第 ${p.admittedNight} 夜入住・${bedName(p.room)}${p.status === "locked" ? "・關在柴房" : ""}</span></div>`).join("");
     const money = (G.ledger || []).map(l => `<div class="item"><span class="nm">${l.date}</span><span class="ds">收房錢 ${l.total} 文${l.paper ? `，其中紙錢 ${l.paper} 文` : ""}</span></div>`).join("");
     openPanel("歸雁樓帳本", `<div class="shop">${rows || "<p>樓裡沒有住客。</p>"}</div><h3 class="sub">房錢</h3><div class="shop">${money || "<p>還沒有收過房錢。</p>"}</div>`);
   }
@@ -2375,23 +2753,43 @@
   async function showLocation(text) {
     if (!dayOpen()) return;                          // 已經入夜：晚到的流程直接略過
     if (G.out) return showTown(text);
+    waitingSay = 0;                                  // 回到可以自由操作的畫面：保險起見歸零
+    ensureScene(`loc_${G.loc}.jpg`);
     const here = renderFigures();
     const L = S.locations[G.loc];
     setActions(dayActions(), true);
     coach("day");
+    if (G.night >= 2 || coachSeen().day) coach("eco");
+    if (G.loc === "kitchen" && here.some(p => p.id === "qin")) coach("qin");
+    if (G.ap === 1) coach("last");
+    if (G.foodShortSeen) coach("short");
     plotRemind();
-    const who = phantomHere() && !here.length ? S.phantom.arrive.replace(/\{s\}/g, S.spots[G.loc])
+    const out = phantomDusk();
+    if (out) { await say("", out, true); return showLocation(text); }
+    const after = G.phantomAfter && !here.length; G.phantomAfter = false;
+    const who = after ? S.phantom.after : phantomHere() && !here.length ? S.phantom.arrive.replace(/\{s\}/g, S.spots[G.loc])
       : here.length ? `這裡有：${here.map(name).join("、")}。點選人物可以互動。` : "這裡一個人也沒有。";
     const ph = A.locations[G.loc]?.placeholder ? "（此地背景為暫代圖）" : "";
     const dogLine = G.loc === "yard" && dogOk() ? "\n黑子趴在柴堆旁，尾巴輕輕掃著地。" : "";
-    await say(L.name, text || `${L.desc}\n${who}${ph}${dogLine}`);
+    const desc = !here.length && L.descEmpty ? L.descEmpty : L.desc;   // 沒人的時候，換一句不矛盾的描述
+    await say(L.name, text || `${desc}\n${who}${ph}${dogLine}`);
     if (G.ap <= 0) await outOfTime();
   }
 
+  function rosterHtml() {
+    const O = S.outing;
+    const rows = Object.keys(S.locations).map(l => {
+      const ps = inside().filter(p => p.loc === l && !hidingNow(p));
+      return ps.length ? `<b>${S.locations[l].name}</b>：${ps.map(name).join("、")}` : "";
+    }).filter(Boolean);
+    const out = inside().filter(p => p.away);
+    if (out.length) rows.push(`<b>${O.rosterOut}</b>：${out.map(p => `${name(p)}（${p.awayFake ? "不知道去了哪" : T().places[p.away].name}）`).join("、")}`);
+    return `<div class="map-roster"><b>${O.rosterTitle}</b><br>${rows.join("<br>") || "樓裡沒有別人。"}</div>`;
+  }
   function openMap() {
     const counts = {};
     inside().forEach(p => counts[p.loc] = (counts[p.loc] || 0) + 1);
-    if (G.phantom && !G.phantom.done) counts[G.phantom.loc] = (counts[G.phantom.loc] || 0) + 1;   // 地圖上多出來的那一個
+    if (G.phantom && !G.phantom.done && G.phantom.kind !== "person") counts[G.phantom.loc] = (counts[G.phantom.loc] || 0) + 1;   // 地圖上多出來的那一個（藏著的人本來就算在裡面）
     const hintsOn = mapHints();
     const targetLoc = guardLoc();
     const cell = (loc, cls = "") => {
@@ -2412,49 +2810,113 @@
         <div class="floor">二　樓</div>${cell("room1")}${cell("room2")}${cell("room3")}${cell("corridor", "corridor")}
         <div class="floor">一　樓</div>${cell("counter")}${cell("hall", "hall")}${cell("kitchen")}
         <div class="floor">後　頭</div>${cell("woodshed")}${cell("yard")}<div></div>
-      </div><p class="map-legend">移動不花行動點。　<i class="t-letter">？密函</i> 可能藏著密函${hintsOn ? `　<i class="t-target">預告</i> 密函點名的睡處　<i class="t-quest">託付</i> 可以推進託付　<i class="t-scene">有人在談</i> 旁聽會有劇情` : ""}</p>`,
+      </div>${rosterHtml()}<p class="map-legend">移動不花行動點。　<i class="t-letter">？密函</i> 可能藏著密函${hintsOn ? `　<i class="t-target">預告</i> 密函點名的睡處　<i class="t-quest">託付</i> 可以推進託付　<i class="t-scene">有人在談</i> 旁聽會有劇情` : ""}</p>`,
       body => body.querySelectorAll("button[data-loc]").forEach(b => b.addEventListener("click", () => goTo(b.dataset.loc))));
   }
 
-  function shopHtml(where) {
-    return `<div class="money">銅錢 ${G.coins} 文</div><div class="shop">${Object.entries(S.items).filter(([, it]) => (it.where || "kitchen") === where).map(([k, it]) =>
-      `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${G.items[k]}</span>
-       <button data-buy="${k}" ${G.coins < priceOf(k) || G.items[k] >= capOf(k) ? "disabled" : ""}>${G.items[k] >= capOf(k) ? "帶滿了" : priceOf(k) + " 文"}</button></div>`).join("")}</div>`;
+  function shopHtml(where, mult = 1) {
+    const F = S.food, fp = Math.ceil(foodPrice() * mult);
+    const food = `<div class="item"><span class="nm">${F.buyLabel}</span><span class="ds">${F.buyDesc}${G.famine ? "（糧價翻倍）" : ""}</span><span class="qty">有 ${G.food || 0}</span>
+       <button data-food="1" ${G.coins < fp ? "disabled" : ""}>${F.buy1}・${fp} 文</button><button data-food="5" ${G.coins < fp * 5 ? "disabled" : ""}>${F.buy5}・${fp * 5} 文</button></div>`;
+    return `<div class="money">銅錢 ${G.coins} 文</div><div class="shop">${food}${Object.entries(S.items).filter(([, it]) => (it.where || "market") === where).map(([k, it]) => {
+      const pr = Math.ceil(priceOf(k) * mult);
+      return `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${G.items[k]}</span>
+       <button data-buy="${k}" ${G.coins < pr || G.items[k] >= capOf(k) ? "disabled" : ""}>${G.items[k] >= capOf(k) ? "帶滿了" : pr + " 文"}</button></div>`; }).join("")}</div>`;
   }
-  function openShop(where = "kitchen") {
-    openPanel(where === "market" ? S.town.shopTitle : "灶房雜貨", shopHtml(where), function bind(body) {
+  function openShop(where = "market", mult = 1, title) {
+    openPanel(title || (mult > 1 ? S.food.qinTitle : S.town.shopTitle), shopHtml(where, mult), function bind(body) {
       body.querySelectorAll("button[data-buy]").forEach(b => b.addEventListener("click", () => {
-        const k = b.dataset.buy, pr = priceOf(k);
+        const k = b.dataset.buy, pr = Math.ceil(priceOf(k) * mult);
         if (G.coins < pr || G.items[k] >= capOf(k)) return;
         G.coins -= pr; G.items[k]++;
         updateTopbar();
-        body.innerHTML = shopHtml(where); bind(body);
+        body.innerHTML = shopHtml(where, mult); bind(body);
+      }));
+      body.querySelectorAll("button[data-food]").forEach(b => b.addEventListener("click", () => {
+        const n = +b.dataset.food, pr = Math.ceil(foodPrice() * mult) * n;
+        if (G.coins < pr) return;
+        G.coins -= pr; G.food = (G.food || 0) + n;
+        updateTopbar();
+        body.innerHTML = shopHtml(where, mult); bind(body);
       }));
     });
+  }
+  // 陳小六跑腿：不加價，他出門一整天
+  async function chenErrand(p) {
+    setActions([]);
+    await say("", S.chenErrand.go, true);
+    G.chenRun = G.night;
+    p.away = "market"; p.awayLoc = p.loc; p.loc = "town";
+    G.sel = null;
+    showLocation();
+    openShop("market", 1, S.chenErrand.title);
+  }
+  // 秦嬸代買：貴一成，她出門一整天
+  async function qinShop() {
+    const q = P("qin");
+    setActions([]);
+    await say("", S.food.qinGo, true);
+    G.qinShop = G.night;
+    q.away = "market"; q.awayLoc = q.loc; q.loc = "town";
+    G.sel = null;
+    showLocation();
+    openShop("market", S.food.qinMarkup);
   }
   function openItems() {
     const wrong = G.sanity < 20 ? pick(Object.keys(S.items)) : null;     // 心神很低：看錯一樣東西的數量（只是顯示）
     const rows = Object.entries(S.items).map(([k, it]) =>
       `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${k === wrong ? G.items[k] + 1 : G.items[k]}</span></div>`).join("");
-    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins} 文</div><div class="shop">${rows}</div>`);
+    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins} 文${G.paper ? `　紙錢 ${G.paper} 文（可到城隍廟換銅錢）` : ""}</div><div class="shop">${rows}</div>`);
   }
 
   // ---------- 與人物互動 ----------
-  function spend() { G.ap--; updateTopbar(); }
+  function spend() {
+    G.ap--; updateTopbar();
+    if (G.ap === 1 && G.phase === "day" && G.lastWarned !== G.night) {
+      G.lastWarned = G.night;
+      let el = $("toast");
+      if (!el) { el = document.createElement("div"); el.id = "toast"; stage.appendChild(el); }
+      const lack = (inside().length + 1) * S.food.eat - (G.food || 0);
+      [S.dinner.lastToast, ...(lack > 0 ? [S.dinner.lastFood.replace("{c}", lack)] : [])].forEach(t => {
+        const line = document.createElement("div"); line.className = "warn"; line.textContent = t;
+        el.appendChild(line); setTimeout(() => line.remove(), 4000);
+      });
+    }
+  }
 
+  const affCapped = p => !!G.affDay && G.affDay.night === G.night && (G.affDay.got[p.id] || 0) >= (E.dailyAffection || 2);
+  const freeChatUsed = p => !!G.affDay && G.affDay.night === G.night && !!(G.affDay.free || {})[p.id];
+  function chatButton(p, noAp, locked) {
+    if (!affCapped(p)) return { label: "閒聊", disabled: noAp || locked, fn: () => chat(p) };
+    const used = freeChatUsed(p);
+    return { label: used ? S.chatCap.done : S.chatCap.free, disabled: used || locked, fn: () => chat(p, true) };
+  }
   function selectPerson(p) {
     if (!dayOpen()) return;
     G.sel = p.id;
     renderFigures();
     const d = S.people[p.id], noAp = G.ap <= 0;
     const locked = p.status === "locked";
+    if (p.known) {                                         // 已經識破的畫皮：不再閒聊、談心、曖昧，只能觀察、處置
+      setActions([
+        { label: "觀察", disabled: noAp, fn: () => observe(p) },
+        { label: "處置……", disabled: noAp, fn: () => disposeMenu(p) },
+        "sep",
+        { label: "返回", fn: () => { G.sel = null; showLocation(); } }
+      ], true);
+      return say(`${shownFull(p)}（畫皮）`, locked ? S.knownMenu.locked.replace(/\{n\}/g, name(p)) : S.knownMenu.free.replace(/\{n\}/g, name(p)));
+    }
     const list = [
-      { label: "閒聊", disabled: noAp || locked, fn: () => chat(p) },
+      chatButton(p, noAp, locked),
       { label: "問起他人", disabled: noAp || locked, fn: () => askAbout(p) },
-      { label: `奉茶（${E.teaPrice} 文）`, disabled: noAp || locked || G.coins < E.teaPrice, fn: () => tea(p) },
+      { label: `奉茶（${E.teaPrice} 文）${affCapped(p) ? S.chatCap.tea : ""}`, disabled: noAp || locked || G.coins < E.teaPrice, fn: () => tea(p) },
       { label: "觀察", disabled: noAp, fn: () => observe(p) },
       { label: "跟蹤（2 行動）", disabled: G.ap < 2 || locked, fn: () => follow(p) },
       ...(locked ? [] : questButtons(p.id)),
+      ...(p.id === "chen" && !locked && (S.pay || {}).chen ? [G.chenRun === G.night
+        ? { label: S.chenErrand.away, disabled: true, fn: () => {} }
+        : { label: S.chenErrand.label, fn: () => chenErrand(p) }] : []),
+      ...(p.id === "qin" && !locked && !p.hurt ? [{ label: S.food.qinLabel, fn: () => qinShop() }] : []),
       ...specialButtons(p),
       ...romanceButtons(p),
       ...(G.truth.layer >= 3 && p.id === "wang" && !G.truth.told.wang && !locked ? [{ label: TR().tellWang.label, cls: "quest", disabled: noAp, fn: () => tellWang(p) }] : []),
@@ -2467,7 +2929,7 @@
       { label: "返回", fn: () => { G.sel = null; showLocation(); } }
     ];
     setActions(list, true);
-    say(`${d.fullName || d.name}　${hearts(p.affection)}${isTarget(p) && p.affection >= RM().talkNeed ? "　" + flowers(loveOf(p)) : ""}`, locked ? `${name(p)}被鎖在柴房裡，隔著門板看著你。` : `你走到${name(p)}身邊。`);
+    say(`${shownFull(p)}　${hearts(p.affection)}${isTarget(p) && p.affection >= RM().talkNeed ? "　" + flowers(loveOf(p)) : ""}`, locked ? `${name(p)}被鎖在柴房裡，隔著門板看著你。` : `你走到${name(p)}身邊。`);
   }
 
   async function tellWang(p) {
@@ -2497,8 +2959,9 @@
     else { G.sel = null; await showLocation(); }   // 行動點用完時，showLocation 會接著入夜
   }
 
-  async function chat(p) {
-    spend(); setActions([]);
+  async function chat(p, free) {
+    if (free) (G.affDay.free = G.affDay.free || {})[p.id] = true; else spend();
+    setActions([]);
     const d = S.people[p.id];
     // 真人照順序說新的話，說完了才重複；畫皮說的話混著專屬和共用台詞
     let line = p.fake ? pick([...(d.fakeChat || []), ...S.fakeChat])
@@ -2522,8 +2985,8 @@
     }
     let truthKey = null;
     const TL = TR().chatLines[p.id];
-    if (TL && !p.fake && !hasTruth(p.id) && G.night >= TR().chatNight && Math.random() < TR().chatChance) { line = TL; truthKey = p.id; }
-    affect(p, 1);
+    if (TL && !p.fake && !hasTruth(p.id) && G.night >= TR().chatNight && Math.random() < TR().chatChance) { line = TL.replace("{h}", housemates(p)); truthKey = p.id; }
+    if (!free) dailyAffect(p, 1);
     await say(d.name, line, true);
     if (truthKey) truthClue(truthKey);
     await afterAction(p);
@@ -2543,7 +3006,9 @@
     }
     if (p.id === "ye") {                               // 葉姑娘聽心跳：約兩成會聽錯；她是畫皮的話，反著說
       const H = S.special.heart;
-      const right = p.fake ? Math.random() < 0.3 : Math.random() < H.accuracy;
+      if (!G.yeHeard || G.yeHeard.night !== G.night) G.yeHeard = { night: G.night, r: {} };
+      if (G.yeHeard.r[o.id] === undefined) G.yeHeard.r[o.id] = p.fake ? Math.random() < 0.3 : Math.random() < H.accuracy;
+      const right = G.yeHeard.r[o.id];
       t = (o.fake === right ? H.none : H.some);
       if (t === H.none) note(o, "葉姑娘說，聽不到心跳", 1.5);
     }
@@ -2565,7 +3030,7 @@
     const drinks = !p.fake || Math.random() < 0.25;       // 畫皮偶爾也會勉強喝一口
     if (p.id === S.mute.id) await say("", drinks ? S.mute.tea : S.mute.teaFake, true);
     else await say("", fill(pick(drinks ? S.teaReal : S.teaFake), p), true);
-    affect(p, 2);
+    dailyAffect(p, 2);
     if (p.fake && p.affection >= 3 && !p.fakeSecretTold && S.fakeSecrets[p.id]) {
       p.fakeSecretTold = true;                 // 畫皮的「秘密」跟本人的說法對不上
       note(p, "說的秘密，跟之前的說法對不上", 2);
@@ -2584,7 +3049,8 @@
   async function follow(p) {
     G.ap -= 2; updateTopbar(); setActions([]);
     const odd = p.fake && Math.random() < 0.7;
-    const t = odd ? pick(S.followFake) : S.people[p.id].follow || pick(S.dayNormal);
+    const own = [S.people[p.id].follow, ...((S.followMore || {})[p.id] || [])].filter(Boolean);
+    const t = odd ? freshPick("followFake", S.followFake) : own.length ? freshPick("follow:" + p.id, own) : pick(S.dayNormal);
     if (odd) note(p, "跟蹤時看見：" + fill(t, p).replace(/\n/g, ""), 2);
     await fadeTo(async () => {});
     if (isCulprit(p)) await gotEvidence(S.plot.evidenceFollow);
@@ -2597,7 +3063,8 @@
     const own = S.people[p.id].dayTells || [];          // 角色專屬的破綻
     const rate = G.flags.liuSpared ? 0.85 : 0.7;         // 柳先生教過看破綻的訣竅
     const tell = p.fake && Math.random() < rate;
-    const t = tell ? pick([...S.dayTells, ...own, ...own]) : pick(S.dayNormal);
+    const mute = S.mute && p.id === S.mute.id;
+    const t = tell ? pick([...tellsOf(p), ...own]) : pick(S.dayNormal.filter(x => !(mute && /搭了幾句|說話/.test(x))));
     if (isCulprit(p) && Math.random() < 0.5) await gotEvidence(S.plot.evidenceObserve);
     else { if (tell) note(p, "你親眼看見：" + fill(t, p), 2); await say("", fill(t, p), true); }
     await afterAction(p);
@@ -2612,7 +3079,9 @@
       ...(G.master && !G.masterExposed && G.clues.length >= 2 && p.status !== "dead"
         ? [{ label: G.accuseDay === G.night ? "（今天已經指認過了）" : S.master.accuseLabel, cls: "danger", disabled: G.accuseDay === G.night, fn: () => accuseMaster(p) }] : []),
       { label: `貼硃砂符（${G.items.talisman}）`, disabled: G.items.talisman <= 0 || p.known, fn: () => talisman(p) },
-      ...(isPasser(p) ? [] : [{ label: `桃木釘（${G.items.peach}）`, cls: "danger", disabled: G.items.peach <= 0, fn: () => confirmKill(p) }]),
+      ...(p.known && p.fake && p.id !== "han" && P("han") && P("han").met && isIn(P("han"))
+        ? [{ label: hanAvail(p) ? S.hanCall.label : S.hanCall.labelNo, cls: "danger", disabled: !hanAvail(p) || G.ap <= 0, fn: () => callHan(p) }] : []),
+      { label: `桃木釘（${G.items.peach}）`, cls: "danger", disabled: G.items.peach <= 0, fn: () => confirmKill(p) },
       "sep",
       { label: "算了", fn: () => selectPerson(p) }
     ]);
@@ -2644,6 +3113,7 @@
     G.items.lock--; setActions([]);
     p.status = "locked"; p.loc = "woodshed";
     await say("", fill(S.dispose.lockText, p), true);
+    if (p.known && p.fake) await knownDispose(p, "lock");
     await afterAction(null);
   }
   async function release(p) {
@@ -2654,8 +3124,15 @@
   }
   async function expel(p) {
     spend(); setActions([]);
+    const ws0 = p.known && p.fake ? witnessesOf(p) : null;
+    const K = S.knownReact;
+    if (ws0) await say(fakeName(p), pick(K.expelTaunt), true);       // 被趕出門之前，回頭嘲諷一句
     leaveInn(p, "expelled");
     await say("", fill(S.dispose.expelText, p), true);
+    if (ws0) {                                          // 牠已經走了，在場的人用剛剛的名單
+      markDisposal("expel");
+      for (const w of shuffle(ws0.filter(w => !w.fake)).slice(0, 2)) await say(name(w), pick(K.expelSee).replace(/\{w\}/g, name(w)), true);
+    }
     await afterAction(null);
   }
   // 指認門主：對了，門主現形；錯了，心神大降、對方記恨
@@ -2684,15 +3161,82 @@
     spend(); setActions([]);
     p.known = true; SFX.sting();
     await say("", fill(S.plot.confront, p), true);
+    await knownTaunt(p);
     await witnessReact(p, "reveal");
     await afterAction(p);
   }
 
   async function talisman(p) {
     spend(); G.items.talisman--; setActions([]);
-    if (p.fake) { p.known = true; SFX.sting(); await say("", fill(S.dispose.talismanFake, p), true); await witnessReact(p, "reveal"); }
+    if (p.fake) { p.known = true; SFX.sting(); await say("", fill(S.dispose.talismanFake, p), true); await knownTaunt(p); await witnessReact(p, "reveal"); }
     else { affect(p, -2); await say("", fill(S.dispose.talismanReal, p), true); }
     await afterAction(p);
+  }
+  // ---------- 識破之後 ----------
+  const fakeName = p => `${name(p)}（畫皮）`;
+  async function knownTaunt(p) {
+    const T_ = S.knownTaunt, t = T_[p.id] || pick(T_.passer);
+    await say(fakeName(p), t, true);
+  }
+  // 不同處置：畫皮最後一句＋在場的人的反應（只對已識破的畫皮）
+  async function knownDispose(p, type) {
+    const K = S.knownReact;
+    markDisposal(type);
+    if (type === "lock" || type === "expel") {
+      await say(fakeName(p), pick(K[type + "Taunt"]), true);
+      const ws = shuffle(witnessesOf(p).filter(w => !w.fake)).slice(0, 2);
+      for (const w of ws) await say(name(w), pick(K[type + "See"]).replace(/\{w\}/g, name(w)), true);
+    }
+  }
+  function markDisposal(type) { (G.disposals = G.disposals || []).push({ night: G.night, type }); }
+  // 喊韓捕快來
+  const hanAvail = p => { const h = P("han"); return !!h && h !== p && h.status === "in" && !h.away && !h.hiding && !h.known; };
+  async function callHan(p, atNight) {
+    const H_ = S.hanCall, han = P("han");
+    if (!atNight) spend();
+    setActions([]);
+    await say("", H_.call, true);
+    if (!han.fake) {
+      await say(name(han), pick(H_.real), true);
+      await say(fakeName(p), pick(H_.taunt), true);
+      p.status = "dead"; G.stats.killedFakes++;
+      G.coins += H_.bounty; updateTopbar();
+      await say("", H_.done.replace("{c}", H_.bounty), true);
+      affect(han, 1); markDisposal("han");
+      if (p.id === G.master && !G.masterExposed) await exposeMaster(p);
+      else { const c = nextClue(); if (c) await say("", S.master.dying.replace("{c}", c), true); }
+    } else {                                            // 韓九自己就是畫皮：押進柴房，隔天就跑了
+      await say(name(han), H_.fakeLine, true);
+      p.status = "locked"; p.loc = "woodshed"; p.hanEscape = G.night;
+      markDisposal("lock");
+      await say("", H_.fakeDone, true);
+    }
+    if (!atNight) await afterAction(null);
+  }
+  // C：識破了卻沒處理，半夜來敲你的房門
+  async function knownDeal() {
+    const cand = active().filter(p => p.known && p.fake);
+    if (!cand.length) return;
+    const p = pick(cand), K = S.knownDeal;
+    $("hud").classList.remove("hidden"); setGuestInfo("");
+    SFX.knock();
+    if (p.id === G.master) {
+      G.sanity -= 10;
+      await say("", K.master.replace(/\{n\}/g, name(p)), true);
+    } else {
+      await say("", K.knock, true);
+      await say(fakeName(p), K.offer.replace(/\{n\}/g, name(p)), true);
+      const c = await choose(K.ask, [{ label: K.yes, value: "yes" }, { label: K.no, value: "no" }, ...(hanAvail(p) ? [{ label: K.han, value: "han" }] : [])]);
+      if (c === "yes") {
+        await say("", K.yesText.replace(/\{n\}/g, name(p)), true);
+        leaveInn(p, "left");
+        const clue = G.master && !G.masterExposed ? nextClue() : null;
+        if (clue) await say("", K.clue.replace("{c}", clue), true);
+        else { G.coins += K.coinsAmount; updateTopbar(); await say("", K.coins.replace(/\{n\}/g, name(p)), true); }
+      } else if (c === "han") await callHan(p, true);
+      else { G.sanity -= 10; await say("", K.noText, true); }
+    }
+    $("hud").classList.add("hidden");
   }
   function confirmKill(p) {
     setActions([
@@ -2707,7 +3251,7 @@
   const bonded = (a, b) => S.bonds.some(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
   // kind：kill（殺死）或 reveal（揭穿）
   async function witnessReact(p, kind) {
-    const W = S.witness, ws = witnessesOf(p);
+    const W = S.witness, ws = witnessesOf(p).filter(w => !w.known);
     if (!ws.length) return ws;
     // 有牽絆的人優先，其次是畫皮（確保線索會出現），再來是其他人
     const order = [...ws.filter(w => bonded(w.id, p.id)), ...shuffle(ws.filter(w => !bonded(w.id, p.id) && w.fake)), ...shuffle(ws.filter(w => !bonded(w.id, p.id) && !w.fake))];
@@ -2717,9 +3261,14 @@
       let t;
       if (w.id === "han" && !w.fake && kind === "kill") t = p.fake ? W.hanFake : W.hanReal;
       else if (!w.fake && bonded(w.id, p.id) && kind === "kill") t = p.fake ? W.bondFake : W.bondReal;
-      else if (kind === "reveal") t = !slip && w.id === S.mute.id ? S.mute.reveal : pick(slip ? W.fakeSeeReveal : W.realSeeReveal);
+      else if (kind === "reveal") t = slip ? pick(W.fakeSeeReveal) : w.id === S.mute.id ? S.mute.reveal : (S.seeReveal[w.id] || pick(W.realSeeReveal));
       else if (slip) t = pick(p.fake ? W.fakeSeeFake : W.fakeSeeReal);
-      else t = (W.lines[w.id] && W.lines[w.id][p.fake ? "fake" : "real"]) || pick(p.fake ? W.realSeeFake : W.realSeeReal);
+      else {
+        const own = W.lines[w.id] && W.lines[w.id][p.fake ? "fake" : "real"];
+        const usedToday = (G.ownReact = G.ownReact || {})[w.id] === G.night;
+        t = own && !usedToday ? own : pick(p.fake ? W.realSeeFake : W.realSeeReal);
+        if (own && !usedToday) G.ownReact[w.id] = G.night;
+      }
       const call = S.people[p.id].callName || name(p);          // 親近的人叫的名字（例如「秀娘」而不是「婦人」）
       await say(name(w), t.replace(/\{w\}/g, name(w)).replace(/\{v\}/g, call), true);
     }
@@ -2797,7 +3346,7 @@
     p.status = "dead";
     const seenBy = witnessesOf(p);
     if (p.fake) {
-      G.stats.killedFakes++;
+      G.stats.killedFakes++; markDisposal("kill");
       G.coins += E.bounty; updateTopbar();
       await say("", fill(S.dispose.killFake, p, { b: E.bounty }), true);
       await witnessReact(p, "kill");
@@ -2839,8 +3388,106 @@
     if (G.closing) return;             // 已經在入夜流程中
     setActions([]);
     if (G.out) { G.out = false; G.townAt = null; G.loc = "hall"; await say("", S.town.forcedBack, true); }
-    await say("", "天色暗了下來。該準備開門了。", true);
+    await say("", S.dinner.call[cookKey()], true);
     await endDay(true);
+  }
+
+  // ---------- 晚飯 ----------
+  // 掌廚的人：秦嬸 → 啞姑 → 阿福 → 自己（被關、受傷、已識破的不算；沒識破的畫皮照樣掌廚）
+  const cookOf = () => S.dinner.cooks.map(P).find(p => p && p.status === "in" && !p.hurt && !p.known) || null;
+  const cookKey = () => (cookOf() || { id: "self" }).id;
+  async function dinner(asleep) {
+    const D = S.dinner, F = S.food;
+    const returned = Object.values(G.people).filter(p => p.away && p.status === "in");
+    comeHome();
+    if (!asleep) {
+      $("hud").classList.remove("hidden");
+      await fadeTo(async () => { blankDialog(); clearFigures(); setScene("loc_hall.jpg"); });
+      const ck = cookOf();
+      const list = ps => ps.map(name).join("、");
+      if (returned.length) await say("晚飯", D.back.replace("{l}", list(returned)), true);
+      await say("晚飯", D.open[ck ? ck.id : "self"], true);
+      const locked = inside().filter(p => p.status === "locked"), hurtP = active().filter(p => p.hurt);
+      const who = [];
+      if (locked.length) who.push(D.locked.replace("{l}", list(locked)).replace("{c}", ck ? name(ck) : "你"));
+      if (hurtP.length) who.push(D.hurt.replace("{l}", list(hurtP)));
+      if (who.length) await say("晚飯", who.join("\n"), true);
+      let told = 0;
+      const KR = S.knownReact;
+      // 今天處置過的畫皮：每種處置一句
+      const types = [...new Set((G.disposals || []).filter(d => d.night === G.night).map(d => d.type))];
+      for (const t of types) if (KR.dinner[t]) { told++; await say("晚飯", KR.dinner[t], true); }
+      // 蘇姑娘和沈霜：相認之後，晚飯偶爾有一句
+      const su_ = P("su"), sh_ = P("shen");
+      if (su_ && sh_ && su_.status === "in" && sh_.status === "in" && !su_.fake && !sh_.fake && G.done.has("ss1") && !G.ssDinner && Math.random() < 0.5) {
+        G.ssDinner = true; told++; await say("晚飯", D.ssLine, true);
+      }
+      // A：識破了卻還在樓裡走動
+      const free = active().filter(p => p.known && p.fake);
+      if (free.length) {
+        told++;
+        await say("晚飯", KR.free.replace(/\{n\}/g, free.map(name).join("、")), true);
+        active().filter(p => !p.known).forEach(p => { p.affection -= 1; });
+      }
+      // 今天完成的託付：飯桌上的後續
+      for (const q of S.quests) {
+        const st = G.quests[q.id], a = S.questAfter[q.id];
+        if (!st || !st.done || st.doneNight !== G.night || st.afterShown || !a) continue;
+        if (![...a.who, ...((a.whoChoice || {})[st.choice || 0] || [])].every(id => P(id) && P(id).status === "in")) continue;
+        st.afterShown = true; told++;
+        const t = Array.isArray(a.text) ? a.text[st.choice || 0] : a.text;
+        const qinOk = cookOf() === P("qin");
+        if (t) await say("晚飯", t.replace(/【秦：(.*?)】/g, qinOk ? "$1" : ""), true);
+      }
+      // 今天沒聽到的對話：都是真人的話，在飯桌上演出（畫皮版還是要自己去旁聽）
+      const sc = S.scenes.find(s => ready(s) && s.who.every(w => P(w) && P(w).status === "in"));
+      if (sc && !sc.who.map(P).some(p => p.fake)) {
+        G.done.add(sc.id); told++;
+        await playLines(sc.lines);
+        if (sc.sanity) G.sanity = Math.min(100, G.sanity + sc.sanity);
+        if (sc.effect === "guard") G.guard = true;
+      }
+      if (!told && !who.length) await say("晚飯", pick(D.quiet), true);
+    }
+    // 伙房：每人每天吃 2 份（客人、夥計、掌櫃都算；畫皮也照人頭煮，只是不吃）
+    // 數碗的線索只有秦嬸會說；省糧（摻野菜熬粥）秦嬸、啞姑都會
+    const cook = cookOf(), q = cook && cook.id === "qin" ? cook : null;
+    const qinHelp = !!cook && ["qin", "yagu"].includes(cook.id) && !cook.fake;
+    const eaters = inside().length + 1;
+    let need = eaters * F.eat;
+    if (G.famine && qinHelp) need = Math.ceil(need * 0.75);
+    const ate = Math.min(need, G.food || 0), short = need - ate;
+    G.food = (G.food || 0) - ate; updateTopbar();
+    const lines = [];
+    if (ate) lines.push((G.famine && qinHelp ? F.morningFamine.replace("{k}", name(cook)) : F.morning).replace("{n}", eaters).replace("{c}", ate).replace("{r}", G.food));
+    if (q) {
+      const k = inside().filter(p => p.fake && p !== q).length;
+      if (!q.fake && k) { lines.push((G.bowlsSeen ? F.bowls : F.bowlsFirst).replace("{k}", F.num[Math.min(k, 10)])); G.bowlsSeen = true; }
+      else if (q.fake && Math.random() < 0.6) lines.push(F.bowlsFake);
+    }
+    if (short > 0) lines.push(F.short.replace("{c}", short));
+    for (const t of lines) await say(asleep ? "" : "晚飯", t, true);
+    if (short > 0) {
+      G.sanity -= 5;
+      active().forEach(p => affect(p, -1));
+      const guests = active().filter(p => ["guest", "passer"].includes(S.people[p.id].kind) && !p.fake);
+      if (guests.length && Math.random() < 0.5 && !G.noLeave) {
+        const st = pick(guests); leaveInn(st, "left");
+        await say("", F.shortLeave.replace(/\{n\}/g, name(st)), true);
+      }
+      G.foodShortSeen = true;
+    }
+    coach("dinner");
+    // 小互動：敬大家一杯
+    const here = active();
+    if (!asleep && here.length && G.coins >= E.winePrice) {
+      const yes = await choose(D.wineAsk, [{ label: D.wineLabel.replace("{c}", E.winePrice), value: true }, { label: D.wineNo, value: false }], "晚飯");
+      if (yes) {
+        G.coins -= E.winePrice; updateTopbar();
+        here.forEach(p => { p.affection += 1; });
+        await say("晚飯", D.wine, true);
+      }
+    }
   }
 
   async function endDay(forced) {
@@ -2849,16 +3496,16 @@
     G.closing = true;
     // 主動按「入夜」時一定先確認，避免誤觸；有艾草就順便問要不要點
     const asleep = G.sleepUntil && G.night < G.sleepUntil;
+    if (!asleep && !forced) {
+      const go = await choose(G.ap > 0 ? `還有 ${G.ap} 次行動沒用。確定要吃晚飯、入夜嗎？` : "確定要吃晚飯、入夜嗎？",
+        [{ label: "吃晚飯、入夜", cls: "danger", value: true }, { label: "再等等", value: false }]);
+      if (!go) { G.closing = false; return showLocation(); }
+    }
+    await dinner(asleep);
+    if (G.phase !== "day") return;
     const hasMug = !asleep && G.items.mugwort > 0 && !G.mugwort;
-    if (!asleep && (!forced || hasMug)) {
-      const opts = [];
-      if (hasMug) opts.push({ label: `點燃艾草再入夜（剩 ${G.items.mugwort}）`, value: "mug" });
-      opts.push({ label: "入夜", cls: "danger", value: "go" });
-      if (!forced) opts.push({ label: "再等等", value: null });
-      const prompt = forced ? "天黑了。今晚要點艾草嗎？"
-        : G.ap > 0 ? `還有 ${G.ap} 次行動沒用。確定要入夜嗎？` : "確定要入夜嗎？";
-      const use = await choose(prompt, opts);
-      if (use === null) { G.closing = false; return showLocation(); }
+    if (hasMug) {
+      const use = await choose("天黑了。今晚要點艾草嗎？", [{ label: `點燃艾草再入夜（剩 ${G.items.mugwort}）`, value: "mug" }, { label: "入夜", cls: "danger", value: "go" }]);
       if (use === "mug") { G.items.mugwort--; G.mugwort = true; }
     }
     G.phase = "night";
@@ -2884,14 +3531,63 @@
     ], "門主");
     ending(c);
   }
+  // ---------- 攻城夜 ----------
+  const mainChar = p => S.people[p.id].kind !== "passer";
+  async function finalRollCall() {
+    const F = S.finalEve, list = ps => ps.map(name).join("、");
+    const here = active().filter(mainChar), locked = inside().filter(p => mainChar(p) && p.status === "locked");
+    const gone = Object.values(G.people).filter(p => mainChar(p) && p.admittedNight && !["in", "locked", "out"].includes(p.status));
+    const lines = [F.rollIntro, here.length ? F.rollIn.replace("{l}", list(here)) : F.rollNone];
+    if (locked.length) lines.push(F.rollLocked.replace("{l}", list(locked)));
+    if (gone.length) lines.push(F.rollGone.replace("{l}", list(gone)));
+    await narrate(lines);
+    $("hud").classList.remove("hidden"); setGuestInfo("");
+    const speakers = [...here].filter(p => p.status === "in").sort((a, b) => b.affection - a.affection).slice(0, F.rollMax);
+    for (const p of speakers) {
+      const t = p.fake && Math.random() < 0.5 ? F.lastFake.replace(/\{n\}/g, name(p)) : F.last[p.id];
+      if (t) await say(name(p), t, true);
+    }
+    $("hud").classList.add("hidden");
+  }
+  async function finalGuard() {
+    const F = S.finalEve;
+    const lover = G.lover && P(G.lover);
+    if (lover && lover.status === "in" && !lover.fake) return narrate([F.guardLover.replace(/\{n\}/g, name(lover))]);
+    const friend = inside().filter(p => p.status === "in" && !p.fake && mainChar(p) && p.affection >= F.guardAff).sort((a, b) => b.affection - a.affection)[0];
+    await narrate([friend ? F.guardFriend.replace(/\{n\}/g, name(friend)) : F.guardAlone]);
+  }
+  async function finalKnock() {
+    const F = S.finalEve;
+    await narrate([F.drums]);
+    SFX.knock();
+    const dead = Object.values(G.people).filter(p => mainChar(p) && p.met && (p.status === "dead" || p.status === "murdered" || p.diedOutside));
+    const refused = Object.values(G.people).filter(p => mainChar(p) && p.met && p.status === "refused" && !p.diedOutside);
+    const who = dead.length ? pick(dead) : refused.length ? pick(refused) : null;
+    const voice = who ? F.voiceKnown.replace(/\{n\}/g, name(who)).replace("{why}", (dead.includes(who) ? F.whyDead : F.whyRefused).replace(/\{n\}/g, name(who)))
+      : F.voiceUnknown;
+    $("hud").classList.remove("hidden"); setGuestInfo("");
+    await say("", F.knock, true);
+    await say("", voice, true);
+    const c = await choose(F.choose, [{ label: F.stay, value: "stay" }, { label: F.listen, value: "listen" }]);
+    if (c === "listen") { SFX.sting(); await say("", F.listenText, true); }
+    await say("", F.stayText, true);
+    $("hud").classList.add("hidden");
+  }
   async function finalNight() {
     $("hud").classList.add("hidden");
     await fadeTo(async () => setScene("loc_hall.jpg"));
     if (massacreCheck()) return ending("massacre");
     const fakes = active().filter(p => p.fake).length;
+    await finalRollCall();
     await narrate(["戰鼓響了一整夜。\n你守在大門後，一夜沒有闔眼。"]);
-    if (G.truth && G.truth.layer >= 4) return truthFinal();
-    if (fakes) return ending("burned");
+    await finalGuard();
+    if (G.truth && G.truth.layer >= 4) return truthFinal();          // 解開四層真相：最後叩門的是門主
+    await finalKnock();
+    if (fakes) {
+      $("hud").classList.remove("hidden"); setGuestInfo("");
+      const burn = await choose(S.finalBurn.ask, [{ label: S.finalBurn.yes, value: true, cls: "danger" }, { label: S.finalBurn.no, value: false }]);
+      return ending(burn ? "burned" : "massacreStay");
+    }
     const lover = G.lover && P(G.lover);
     if (G.masterExposed && G.memory >= S.past.length) return ending("faceless");
     // 好幾位戀人都還在：修羅場
@@ -2911,9 +3607,14 @@
     clearFigures();
     stage.classList.remove("lamp-on", "hands-view", "shaken"); clearFx();
     $("hud").classList.add("hidden");
-    const art = ((window.TOWN_DATA || {}).endings || []).includes(key);
-    $("result").style.backgroundImage = art ? `linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.7)), url(assets/end_${key}.jpg)` : "";
+    // 結局插圖：TOWN_DATA.endings 是「結局 → 圖檔」（一張圖可以共用）；舊版是陣列
+    const EA = (window.TOWN_DATA || {}).endings || {};
+    const lv = G.lover && P(G.lover);
+    const loverArt = ["returning", "shuraOne"].includes(key) && lv && !lv.fake && !Array.isArray(EA) ? EA["lover_" + G.lover] : "";
+    const art = loverArt || (Array.isArray(EA) ? (EA.includes(key) ? `end_${key}.jpg` : "") : (EA[key] || ""));
+    $("result").style.backgroundImage = art ? `url(assets/${art})` : "";
     $("result").style.backgroundSize = art ? "cover" : "";
+    $("result").classList.toggle("art", !!art);
     $("result-title").textContent = v.title;
     $("result-title").className = v.bad ? "bad" : "";
     $("result-desc").textContent = v.desc.replace(/\{l\}/g, G.lover ? S.people[G.lover].name : "").replace(/\{k\}/g, G.killer ? S.people[G.killer].name : "");
@@ -2921,8 +3622,10 @@
 
     // 後日談：相關的人都活著、是真人，而且做過對應的選擇
     const alive = id => { const p = P(id); return p && !p.fake && ["in", "locked", "gone"].includes(p.status); };
-    const epis = key === "massacre" ? [] : S.epilogues.filter(e => G.flags[e.flag] && e.need.every(alive) && (!e.ending || e.ending === key) && !(e.not || []).some(f => G.flags[f]));
+    const stays = id => { const p = P(id); return p && !p.fake && ["in", "locked"].includes(p.status); };
+    const epis = key === "massacre" ? [] : S.epilogues.filter(e => G.flags[e.flag] && e.need.every(alive) && (e.stay || []).every(stays) && (!e.ending || e.ending === key) && !(e.not || []).some(f => G.flags[f]));
     epis.forEach((e, i) => { if (e.lover && G.lover && e.lover[G.lover]) epis[i] = { ...e, text: e.lover[G.lover] }; });
+    epis.forEach((e, i) => { epis[i] = { ...epis[i], text: condText(epis[i].text, alive) }; });
     if (key === "shuraAll") G.lovers.filter(alive).forEach(id => { if (S.loverEpilogue[id] && id !== G.lover) epis.unshift({ text: S.loverEpilogue[id] }); });
     if (!["massacre", "jealous", "shuraNone"].includes(key) && G.lover && alive(G.lover) && S.loverEpilogue[G.lover]) epis.unshift({ text: S.loverEpilogue[G.lover], title: "有情人" });
 
@@ -2943,11 +3646,13 @@
     // 真相簿：每個住過的人翻開，畫皮的那張是紅色的模樣
     const cards = Object.values(G.people).filter(p => p.status !== "out").map(p => {
       const d = S.people[p.id], hasEv = A.chars[p.id].eyes;
-      const img = p.fake && hasEv ? `event_${artOf(p.id)}.jpg` : `fig_${artOf(p.id)}.png`;
-      let what = p.fake ? (p.replacedNight ? `畫皮・第 ${p.replacedNight} 夜被換` : `畫皮・第 ${p.admittedNight || "?"} 夜叩門`) : "活人";
+      const go = p.ghostOrig, wasFake = go ? go.fake : p.fake;
+      const img = wasFake && hasEv ? `event_${artOf(p.id)}.jpg` : `fig_${artOf(p.id)}.png`;
+      let what = wasFake ? (p.replacedNight ? `畫皮・第 ${p.replacedNight} 夜被換` : `畫皮・第 ${p.admittedNight || p.knockNight || "?"} 夜叩門`) : "活人";
       if (p.returnedNight) what += "・" + S.returns.annotate.replace("{d}", p.returnedNight);
-      return `<div class="card${p.fake ? " fake" : ""}"><div class="pic" style="background-image:url(assets/${img})"></div>
-        <div class="nm">${d.fullName}</div><div class="what">${what}</div><div class="st">${p.diedOutside ? "死在門外" : p.diedOfWounds ? "傷重而死" : st[p.status]}</div></div>`;
+      if (go) what += "・" + (go.refused ? S.masterKnock.albumRefused : S.masterKnock.albumAdmitted).replace("{d}", go.night);
+      return `<div class="card${wasFake ? " fake" : ""}"><div class="pic" style="background-image:url(assets/${img})"></div>
+        <div class="nm">${albumName(p)}</div><div class="what">${what}</div><div class="st">${p.diedOutside ? "死在門外" : p.diedOfWounds ? "傷重而死" : st[go ? p.ghostPrev : p.status]}</div></div>`;
     }).join("");
 
     $("result-rows").innerHTML = `<p style="color:var(--teal-dim)">撐到第 ${G.night} 夜・銅錢 ${G.coins} 文・誤殺 ${G.wrongKills} 人</p>
@@ -2956,8 +3661,37 @@
       <h3 class="sub">真　相　簿</h3>
       <div class="truth">${cards}</div>`;
     $("result").classList.remove("hidden");
+    if (loverArt && S.loverCG[G.lover]) loverCG(S.loverCG[G.lover]);
+    else { SFX.setUnease(0); SFX.setAmbience("town:" + (S.endingMusic[key] || "endPunish") + ":day"); }   // 每個結局有自己的配樂
     codexMark("endings", key);
     got.forEach(t => codexMark("titles", t.name));
+  }
+
+  // 戀人結局 CG：圖先單獨全螢幕、配幾段文字和輕鬆的曲子，最後結算畫面才淡入
+  function loverCG(lines) {
+    const box = $("result");
+    SFX.setUnease(0); SFX.setAmbience("town:love:day");
+    box.classList.add("cg");
+    let cap = $("result-cg");
+    if (!cap) { cap = document.createElement("div"); cap.id = "result-cg"; box.appendChild(cap); }
+    let i = -1, timer = null;
+    const step = () => {
+      clearTimeout(timer);
+      if (++i >= lines.length) {
+        box.removeEventListener("click", step);
+        cap.classList.remove("on");
+        box.classList.remove("cg");
+        return;
+      }
+      cap.classList.remove("on");
+      setTimeout(() => {
+        cap.innerHTML = `<p>${lines[i]}</p><small>${S.loverCG.next}</small>`;
+        cap.classList.add("on");
+      }, i ? 450 : 1200);
+      timer = setTimeout(step, (i ? 450 : 1200) + 3200 + lines[i].length * 90);
+    };
+    box.addEventListener("click", step);
+    step();
   }
 
   // ======================================================
@@ -2982,7 +3716,7 @@
   // ======================================================
   //  存檔：自動存檔（每天開店後、每晚入夜前）＋白天手動存檔
   // ======================================================
-  const MANUAL_SLOTS = 5;
+  const MANUAL_SLOTS = 10;
   const saveKey = slot => slot === "auto" ? "louke_save_auto" : `louke_save_m${slot}`;
   const allSlots = () => ["auto", ...Array.from({ length: MANUAL_SLOTS }, (_, i) => String(i + 1))];
   // 舊版只有一格手動存檔：搬到第 1 格
@@ -3036,7 +3770,7 @@
   function resetFlow() {
     session++;
     if (typer) clearTimeout(typer.t);
-    typer = null; waiter = null; docClose = null; idle = false;
+    typer = null; waiter = null; docClose = null; idle = false; waitingSay = 0;
     if (confirmResolve) { confirmResolve = null; }
     ["narration", "doc-modal", "panel-modal", "confirm", "result", "hud"].forEach(id => $(id).classList.add("hidden"));
     $("fade").classList.remove("on");
@@ -3067,6 +3801,7 @@
   async function loadGame(slot) {
     const d = readSave(slot);
     if (!d) return;
+    LOG.length = 0;
     SFX.init();
     resetFlow();
     $("title-screen").classList.add("hidden");
@@ -3075,6 +3810,7 @@
     G.refusedLast = [];
     Object.values(G.people).forEach(p => {
       p.asked = new Set(p.asked || []);
+      if (G.food === undefined) { G.food = E.startFood; G.foodHints = []; G.foodNotes = []; }
       if (p.met === undefined) p.met = p.status !== "out" || S.people[p.id].kind === "staff";   // 舊存檔沒有這個欄位
     });
     if (!G.lex) initLex();
@@ -3100,7 +3836,7 @@
     await startNight();
   }
 
-  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight() };
+  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight(), endDay: f => endDay(f) };
 
   setScene("title.jpg");
   $("btn-load").disabled = !hasAnySave();
@@ -3120,5 +3856,6 @@
   $("btn-result-title").addEventListener("click", showTitle);
   $("btn-notice").addEventListener("click", () => G && G.tells && openDoc(noticeHtml()));
   $("btn-items").addEventListener("click", () => G && openItems());
+  $("btn-log").addEventListener("click", () => openLog());
   $("btn-journal").addEventListener("click", () => openJournal(G && G.lexNew ? "lex" : undefined));
 })();
