@@ -72,6 +72,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 .paper p { margin: 0 .25em; }
 .paper .label { color: #6a4a2c; }
 .paper .rule { color: #5a1a12; }
+.paper .rule.year { color: #1d3a5c; }          /* 整局不變的「今年」特性：靛青墨，跟每夜換的紅字分開 */
 .paper .seal { position: absolute; left: 1.2em; bottom: 1.4em; writing-mode: horizontal-tb; border: .18em solid var(--seal); color: var(--seal); padding: .15em .25em; font-size: 1.1em; line-height: 1.15; width: 3.2em; text-align: center; transform: rotate(-7deg); opacity: .88; }
 .paper .seal.bad { --seal: #4b2c4f; }
 .paper .note { color: #6a4a2c; font-size: .8em; }
@@ -158,6 +159,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 .shop .item { display: flex; align-items: center; gap: 1em; padding: .4em .6em; border-bottom: 1px solid var(--teal-line); }
 .shop .item .nm { width: 5em; color: #e6f7f2; font-size: 1.1em; }
 .shop .item .ds { flex: 1; color: var(--teal-dim); font-size: .9em; }
+.shop.titles .item .nm { width: auto; min-width: 7.5em; white-space: nowrap; }   /* 圖鑑的稱號：名字不換行 */
 .shop .item .qty { width: 3.5em; text-align: right; }
 .shop .item button { font-size: .95em; padding: .25em .9em; color: #e8d39a; background: rgba(40, 32, 10, .6); border: 1px solid rgba(232, 211, 154, .4); }
 .shop .item button:disabled { opacity: .35; cursor: default; }
@@ -353,3 +355,12 @@ button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(-
 #toast .truth { color: #f2d27a; }
 #figures .fig.self img { filter: brightness(0) contrast(1.2); opacity: .85; }
 #figures .fig.self .tag { color: #c9c9c9; }
+
+/* 圖鑑・結局樹：看過的結局附插圖縮圖，點開全螢幕 */
+.etree .leaf.has-art { padding-right: 7.6em; min-height: 4em; }
+.etree .leaf .thumb { position: absolute; right: .4em; top: .4em; width: 6.6em; aspect-ratio: 16 / 9; background-size: cover; background-position: center;
+  border: 1px solid var(--teal-line); cursor: zoom-in; filter: brightness(.85); transition: filter .15s, border-color .15s; }
+.etree .leaf .thumb:hover { filter: none; border-color: var(--teal); }
+.art-view { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; cursor: zoom-out; }
+.art-view .art-img { width: min(92vw, calc(82vh * 16 / 9)); aspect-ratio: 16 / 9; background-size: contain; background-position: center; background-repeat: no-repeat; }
+.art-view .art-cap { color: #f2d27a; letter-spacing: .3em; }

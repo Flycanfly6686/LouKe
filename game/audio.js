@@ -21,7 +21,68 @@ window.SFX = (() => {
     startMusicBus();
     startTitleBus();
     startTownBus();
+    startDreadBus();
     setAmbience(mode);
+  }
+
+  // ---- 緊張層：畫面上有已識破的畫皮時疊上去（不管目前是哪一首背景）----
+  // 不和諧的低鳴（小二度＋三全音、會顫動）、越來越快的心跳、偶爾一聲刮弦
+  let dreadGain = null, dreadBus = null, dreadOn = 0, dreadTimer = null, dreadNext = 0, dreadBeat = 0;
+  function startDreadBus() {
+    dreadGain = ctx.createGain(); dreadGain.gain.value = 0; dreadGain.connect(musicMaster);
+    dreadBus = ctx.createGain(); dreadBus.gain.value = 1; dreadBus.connect(dreadGain);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420; lp.Q.value = 5;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 260; lfo.connect(lg).connect(lp.frequency); lfo.start();
+    [41.2, 43.65, 58.27, 61.74].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = i % 2 ? "sawtooth" : "square"; o.frequency.value = f; g.gain.value = 0.06;
+      o.connect(g).connect(lp); o.start();
+    });
+    const trem = ctx.createGain(); trem.gain.value = 0.7;
+    const tl = ctx.createOscillator(), tg = ctx.createGain(); tl.frequency.value = 4.8; tg.gain.value = 0.3; tl.connect(tg).connect(trem.gain); tl.start();
+    lp.connect(trem).connect(dreadBus);
+  }
+  function dreadHit(t, vol, f) {
+    const o = ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f * 1.8, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.09);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(g).connect(dreadBus); o.start(t); o.stop(t + 0.65);
+  }
+  function dreadScrape(t, vol) {               // 刮弦：高音鋸齒波滑下來，帶通濾過
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = "sawtooth"; const f0 = 900 + Math.random() * 500;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.82, t + 1.6);
+    f.type = "bandpass"; f.frequency.value = 1400; f.Q.value = 6;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+    o.connect(f).connect(g).connect(dreadBus); o.start(t); o.stop(t + 1.9);
+  }
+  function scheduleDread() {
+    if (!ctx || !dreadOn) return;
+    const now = ctx.currentTime;
+    if (dreadNext < now) dreadNext = now + 0.1;
+    while (dreadNext < now + 1.2) {
+      const gap = Math.max(0.62, 0.95 - dreadBeat * 0.01);          // 心跳越來越快
+      dreadHit(dreadNext, 0.7, 52); dreadHit(dreadNext + 0.26, 0.45, 47);
+      if (dreadBeat % 6 === 3 && Math.random() < 0.6) dreadScrape(dreadNext + gap / 2, 0.08);
+      dreadBeat++; dreadNext += gap;
+    }
+  }
+  // 殺死畫皮的那一刻：緊張層立刻收掉，背景音樂等殺人音效過了再淡回來
+  function cutDread(t) {
+    if (!dreadOn) return;
+    dreadOn = 0; dreadGain.gain.setTargetAtTime(0, t, 0.12);
+    if (dreadTimer) { clearInterval(dreadTimer); dreadTimer = null; }
+    setTimeout(() => { if (!dreadOn) setAmbience(mode); }, 2500);
+  }
+  function setDread(on) {
+    on = on ? 1 : 0;
+    if (on === dreadOn) return;
+    dreadOn = on;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    dreadGain.gain.setTargetAtTime(on ? 1.5 : 0, t, on ? 0.5 : 1.2);   // v0.9.3：0.75 → 1.5
+    setAmbience(mode);                                   // 背景音樂：緊張層開著時整個淡出，關掉時淡回來
+    if (on) { dreadBeat = 0; dreadNext = 0; if (!dreadTimer) dreadTimer = setInterval(scheduleDread, 250); scheduleDread(); }
+    else if (dreadTimer) { clearInterval(dreadTimer); dreadTimer = null; }
   }
 
   function noiseBuffer(sec, brown = false) {
@@ -497,16 +558,25 @@ window.SFX = (() => {
     if (townFilePlaying && townFilePlaying !== file) { townFilePlaying.pause(); townFilePlaying = null; }
     if (file) {
       townFilePlaying = file;
-      file.volume = 0.4 * vol.music;
+      file.volume = dreadOn ? 0 : 0.4 * vol.music;
       file.play().catch(() => {});
       townGain.gain.setTargetAtTime(0, t, 0.3);
       return;
     }
-    townGain.gain.setTargetAtTime(0.9 * (1 - unease * 0.5), t + 0.6, 0.8);
+    townGain.gain.setTargetAtTime(dreadOn ? 0 : 0.9 * (1 - unease * 0.5), t + (dreadOn ? 0 : 0.6), dreadOn ? 0.4 : 0.8);
     if (!townTimer) townTimer = setInterval(scheduleTown, 250);
     scheduleTown();
   }
 
+  // 驚呼的錄音檔（選用）：assets/audio/gasp.mp3
+  let gaspFile = null;
+  function tryGaspFile() {
+    if (gaspFile !== null) return;
+    gaspFile = undefined;
+    const a = new Audio("assets/audio/gasp.mp3");
+    a.addEventListener("canplay", () => { gaspFile = a; }, { once: true });
+    a.addEventListener("error", () => { gaspFile = false; }, { once: true });
+  }
   function tryFileMusic() {
     if (fileMusic !== null) return;
     const a = new Audio("assets/audio/opera.mp3");
@@ -521,7 +591,8 @@ window.SFX = (() => {
     if (!ctx) return;
     const t = ctx.currentTime;
     const town = m.startsWith("town:");
-    rainGain.gain.setTargetAtTime(/^town:(love|endSafe|endGive)/.test(m) ? 0 : m === "outdoor" ? 0.07 : town ? 0.03 : m === "title" ? 0.025 : m === "quiet" ? 0.012 : 0, t, 0.5);
+    const rain = /^town:(love|endSafe|endGive)/.test(m) ? 0 : m === "outdoor" ? 0.07 : town ? 0.03 : m === "title" ? 0.025 : m === "quiet" ? 0.012 : 0;
+    rainGain.gain.setTargetAtTime(dreadOn ? rain * 0.5 : rain, t, 0.5);
     setTown(m);
     titleGain.gain.setTargetAtTime(m === "title" ? 0.9 : 0, t, m === "title" ? 1.2 : 0.4);
     if (m === "title") {
@@ -530,9 +601,9 @@ window.SFX = (() => {
       scheduleTitle();
     }
     const level = 0.55 * (1 - unease * 0.8);           // 畫皮越多，曲聲越小
-    musicGain.gain.setTargetAtTime(m === "indoor" && !fileMusic ? level : 0, t, 0.8);
+    musicGain.gain.setTargetAtTime(m === "indoor" && !fileMusic && !dreadOn ? level : 0, t, dreadOn ? 0.4 : 0.8);
     if (fileMusic) {
-      fileMusic.volume = m === "indoor" ? 0.35 * vol.music * (1 - unease * 0.8) : 0;
+      fileMusic.volume = m === "indoor" && !dreadOn ? 0.35 * vol.music * (1 - unease * 0.8) : 0;
       if (m === "indoor") fileMusic.play().catch(() => {}); else fileMusic.pause();
     }
     if (m === "indoor") {
@@ -554,10 +625,115 @@ window.SFX = (() => {
   }
 
   return {
-    init() { init(); tryFileMusic(); },
+    init() { init(); tryFileMusic(); tryGaspFile(); },
     setAmbience,
     // 0～1：樓裡畫皮的比例，越高曲聲越小、越常走音
     setUnease(v) { unease = Math.max(0, Math.min(1, v)); if (ctx) setAmbience(mode); },
+    // 畫面上有已識破的畫皮：true 疊上緊張層，false 淡回原本的背景
+    setDread(on) { setDread(on); },
+    // 桃木釘殺死畫皮：釘進木頭的悶響 → 皮塌下去的洩氣聲 → 一聲清鈴（除掉了）
+    killFake() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      cutDread(t);
+      thump(t, 70, 1.2);
+      const c = ctx.createBufferSource(), cf = ctx.createBiquadFilter(), cg = ctx.createGain();      // 木頭裂開的脆響
+      c.buffer = noiseBuffer(0.12); cf.type = "highpass"; cf.frequency.value = 2200;
+      cg.gain.setValueAtTime(0.25, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      c.connect(cf).connect(cg).connect(master); c.start(t);
+      const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();      // 洩氣：濾波器往下掃
+      n.buffer = noiseBuffer(2.2, true); nf.type = "lowpass"; nf.Q.value = 2;
+      nf.frequency.setValueAtTime(1400, t + 0.25); nf.frequency.exponentialRampToValueAtTime(120, t + 2.1);
+      ng.gain.setValueAtTime(0, t + 0.2); ng.gain.linearRampToValueAtTime(0.5, t + 0.45); ng.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+      n.connect(nf).connect(ng).connect(master); n.start(t + 0.2);
+      const o = ctx.createOscillator(), og = ctx.createGain();                                     // 往下沉的低音
+      o.type = "triangle"; o.frequency.setValueAtTime(220, t + 0.25); o.frequency.exponentialRampToValueAtTime(48, t + 2);
+      og.gain.setValueAtTime(0, t + 0.25); og.gain.linearRampToValueAtTime(0.12, t + 0.4); og.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
+      o.connect(og).connect(master); o.start(t + 0.25); o.stop(t + 2.2);
+      [1318.5, 1975.5].forEach((f, i) => {                                                          // 清鈴
+        const b = ctx.createOscillator(), bg = ctx.createGain(), bt = t + 2.1;
+        b.type = "sine"; b.frequency.value = f;
+        bg.gain.setValueAtTime(0, bt); bg.gain.linearRampToValueAtTime(i ? 0.03 : 0.07, bt + 0.01); bg.gain.exponentialRampToValueAtTime(0.0008, bt + 3);
+        b.connect(bg).connect(master); b.start(bt); b.stop(bt + 3.1);
+      });
+    },
+    // 殺錯真人：沉重的不和諧重音＋悶擊＋幾滴血
+    killReal() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      cutDread(t);
+      [55, 58.3, 82.4, 116.5].forEach((fq, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+        o.type = i < 2 ? "sawtooth" : "triangle"; o.frequency.value = fq; f.type = "lowpass"; f.frequency.value = 900;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + 5);
+        o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 5.1);
+      });
+      thump(t, 45, 1.3); thump(t + 0.35, 38, 1.0);
+      [1.2, 1.9, 2.5, 3.4].forEach(d => {                                                          // 血滴
+        const o = ctx.createOscillator(), g = ctx.createGain(), dt = t + d;
+        o.type = "sine"; o.frequency.setValueAtTime(950, dt); o.frequency.exponentialRampToValueAtTime(420, dt + 0.07);
+        g.gain.setValueAtTime(0.09, dt); g.gain.exponentialRampToValueAtTime(0.001, dt + 0.12);
+        o.connect(g).connect(master); o.start(dt); o.stop(dt + 0.13);
+      });
+    },
+    // 身旁的人倒抽一口氣。voices＝在場的人的聲音類型（"m" 男、"f" 女、"c" 小孩、"old_m"／"old_f" 老人、"mute" 只有氣音），最多四層
+    // heavy＝殺錯人時更長、更重，女人和小孩會帶出一點短促的叫聲
+    // 放了 assets/audio/gasp.mp3 就改播那個檔
+    gasp(voices, heavy) {
+      if (!ctx || !voices || !voices.length) return;
+      const t0 = ctx.currentTime + (heavy ? 0.5 : 0.7);
+      if (gaspFile) { gaspFile.currentTime = 0; gaspFile.volume = Math.min(1, 0.5 * vol.sfx * (heavy ? 1.2 : 1)); gaspFile.play().catch(() => {}); return; }
+      // 每種聲音：氣音的口腔共鳴（起→終）、喉音的音高、喉音大小
+      const V = {
+        m:     { f: [550, 900],   to: [950, 1300],  p: [105, 135], voice: 0.05 },
+        old_m: { f: [500, 800],   to: [850, 1150],  p: [95, 120],  voice: 0.035, rasp: true },
+        f:     { f: [900, 1300],  to: [1450, 2000], p: [210, 270], voice: 0.06 },
+        old_f: { f: [800, 1150],  to: [1250, 1700], p: [180, 220], voice: 0.04, rasp: true },
+        c:     { f: [1200, 1600], to: [1900, 2500], p: [300, 380], voice: 0.07 },
+        mute:  { f: [700, 1000],  to: [1000, 1300], p: [0, 0],     voice: 0 }
+      };
+      const r = ([a, b]) => a + Math.random() * (b - a);
+      voices.slice().sort(() => Math.random() - 0.5).slice(0, 4).forEach((k, i) => {
+        const v = V[k] || V.m, t = t0 + i * (0.05 + Math.random() * 0.09);
+        const len = (heavy ? 0.75 : 0.5) + Math.random() * 0.2 - (k === "c" ? 0.1 : 0), lv = 1 / Math.sqrt(i + 1) * (k === "mute" ? 0.5 : 1);
+        const f0 = r(v.f), f1v = r(v.to);
+        // 氣音
+        const src = ctx.createBufferSource(); src.buffer = noiseBuffer(len + 0.1);
+        const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g = ctx.createGain();
+        f1.type = "bandpass"; f1.Q.value = v.rasp ? 3 : 5; f1.frequency.setValueAtTime(f0, t); f1.frequency.linearRampToValueAtTime(f1v, t + len);   // 吸氣時口型張開
+        f2.type = "highpass"; f2.frequency.value = k === "m" || k === "old_m" ? 250 : 450;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((heavy ? 0.42 : 0.3) * lv, t + 0.07);
+        g.gain.setValueAtTime((heavy ? 0.38 : 0.26) * lv, t + len * 0.55); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+        src.connect(f1).connect(f2).connect(g).connect(master); src.start(t);
+        // 喉音：聽得出男女老少的那一點「啊」，音高往上揚
+        if (v.voice) {
+          const o = ctx.createOscillator(), of = ctx.createBiquadFilter(), og = ctx.createGain(), p0 = r(v.p);
+          o.type = "sawtooth"; o.frequency.setValueAtTime(p0, t + 0.03); o.frequency.exponentialRampToValueAtTime(p0 * (heavy ? 1.45 : 1.25), t + len * 0.7);
+          if (v.rasp) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 23; lg.gain.value = p0 * 0.04; lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + len + 0.1); }
+          of.type = "bandpass"; of.Q.value = 2.5; of.frequency.setValueAtTime(f0, t); of.frequency.linearRampToValueAtTime(f1v, t + len);
+          const cry = heavy && (k === "f" || k === "c") ? 1.8 : 1;                 // 殺錯人：女人小孩短促地叫出聲
+          og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(v.voice * cry * lv, t + 0.09); og.gain.exponentialRampToValueAtTime(0.001, t + len * (cry > 1 ? 0.95 : 0.7));
+          o.connect(of).connect(og).connect(master); o.start(t); o.stop(t + len + 0.1);
+        }
+      });
+    },
+    // 識破那一刻：低音重擊＋一聲尖嘯滑上去
+    reveal() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      [55, 58.3, 77.8, 82.4].forEach((fq, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+        o.type = "sawtooth"; o.frequency.value = fq; f.type = "lowpass"; f.frequency.value = 1100;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+        o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 3.6);
+      });
+      const s = ctx.createOscillator(), sg = ctx.createGain(), sf = ctx.createBiquadFilter();
+      s.type = "sawtooth"; s.frequency.setValueAtTime(320, t); s.frequency.exponentialRampToValueAtTime(1500, t + 0.9);
+      sf.type = "bandpass"; sf.frequency.value = 1600; sf.Q.value = 3;
+      sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.16, t + 0.5); sg.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+      s.connect(sf).connect(sg).connect(master); s.start(t); s.stop(t + 1.5);
+      thump(t, 42, 1.3);
+    },
     knock() { if (!ctx) return; const t = ctx.currentTime + 0.05; [0, 0.32, 0.64].forEach(d => thump(t + d)); },
     door() { if (!ctx) return; thump(ctx.currentTime + 0.02, 55, 1); },
     lamp() {

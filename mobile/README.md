@@ -22,6 +22,20 @@ python mobile/build_mobile.py
   - 第一次開啟時會在背景下載全部檔案，之後沒有網路也能玩。
   - 重新打包後版本號會變，玩家下次開啟就會更新。
 
+## 發佈（測試用的公開 repo）
+
+```
+python mobile/deploy.py
+```
+
+這個腳本會：
+1. 先打包。
+2. 把 `mobile/dist/` 強制推到 https://github.com/Flycanfly6686/LouKe_mobile 的 `main` 分支。那個 repo 只放打包結果，不保留歷史。
+
+GitHub Pages 的網址是 https://flycanfly6686.github.io/LouKe_mobile/ 。
+
+更新遊戲後重新執行一次就好：Pages 約一兩分鐘後換新，玩家下次開啟時離線快取也會跟著更新。
+
 ## 檔案
 
 | 檔案 | 用途 |

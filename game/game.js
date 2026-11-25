@@ -83,7 +83,7 @@
     });
   }
 
-  // ---------- 對話紀錄：最近 300 句（只存在這次遊玩，不寫進存檔） ----------
+  // ---------- 對話紀錄：最近 800 句（跟著存檔一起存） ----------
   const LOG = [];
   function logLine(who, text) {
     if (window.__onLine) window.__onLine(who, text);     // 測試用：記下每一句（平常沒有作用）
@@ -94,7 +94,7 @@
     const last = LOG[LOG.length - 1], tag = G ? `${S.dates[G.night - 1] || ""}　${G.phase === "day" ? "白天" : "夜"}` : "";
     if (last && last.t === text && last.w === who) return;
     LOG.push({ w: who || "", t: String(text), tag });
-    if (LOG.length > 300) LOG.shift();
+    if (LOG.length > 800) LOG.shift();
   }
   function openLog() {
     const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
@@ -295,7 +295,7 @@
       <p class="rule">其一，${t.eye.notice}</p>
       <p class="rule">其二，${t.hand.notice}</p>
       <p class="rule">其三，${t.doc.notice}</p>
-      ${ruleOf() ? `<p class="rule">${S.ruleNotice}${ruleOf().notice}</p>` : ""}
+      ${ruleOf() ? `<p class="rule year">${S.ruleNotice}${ruleOf().notice}</p>` : ""}
       ${foodHint() ? `<p class="note">${foodHint()}</p>` : ""}
       <p>畫皮未必盡顯其形，凡見一端，即可斷之。</p>
       <p>殺畫皮者，賞錢${E.bounty}文。誤殺良民者，以殺人論。</p>
@@ -367,9 +367,11 @@
     if (night <= G.night) return;                       // 太晚了，回不來
     p.returnNight = night; p.returnFake = fake;
   }
-  function leaveInn(p, how) {
+  // 人物欄用：記下哪一天、為什麼離開或死亡
+  function markEnd(p, why) { if (p) { p.endNight = G.night; p.endWhy = why || ""; } }
+  function leaveInn(p, how, why) {
     if (!p) return;
-    p.status = "gone"; p.leftHow = how;
+    p.status = "gone"; p.leftHow = how; markEnd(p, why);
     if (S.people[p.id] && S.people[p.id].kind === "passer") return;      // 過客走了就不回來
     const r = Math.random();
     if (r < R().leftNone) return;
@@ -387,7 +389,7 @@
   }
   // 要走的人裡，夥計和可以當伴侶的人可以花錢慰留
   const keepable = p => !!p && !p.fake && (S.people[p.id].kind === "staff" || RM().targets.includes(p.id));
-  const wantLeave = (p, text) => (G.staffWant = G.staffWant || []).push({ id: p.id, text });
+  const wantLeave = (p, text, why) => (G.staffWant = G.staffWant || []).push({ id: p.id, text, why });
   async function staffStay() {
     const seen = new Set();
     const want = (G.staffWant || []).map(w => typeof w === "string" ? { id: w } : w).filter(w => !seen.has(w.id) && seen.add(w.id));
@@ -402,7 +404,7 @@
         { label: X.keep.replace("{c}", X.cost), value: true, disabled: G.coins < X.cost },
         { label: X.let.replace("{n}", n), value: false }]);
       if (keep) { G.coins -= X.cost; affect(p, 1); updateTopbar(); await say("", (mute ? X.keptMute : staff ? X.kept : X.keptGuest).replace(/\{n\}/g, n).replace("{c}", X.cost), true); }
-      else { leaveInn(p, "left"); await say("", w.text || X.gone.replace(/\{n\}/g, n), true); }
+      else { leaveInn(p, "left", w.why || "慰留不成，離開"); await say("", w.text || X.gone.replace(/\{n\}/g, n), true); }
     }
     return false;
   }
@@ -756,7 +758,7 @@
   }
   // 沒開門（昏睡時）：跟拒之門外一樣決定命運，只是沒有畫面
   function refuseQuiet(p) {
-    p.status = "refused"; p.leftHow = "refused";
+    p.status = "refused"; p.leftHow = "refused"; markEnd(p, "");
     G.refusedLast.push(p);
     const r = Math.random();
     if (p.fake) { if (r < R().refusedFakeBack) scheduleBack(p, true); }
@@ -787,7 +789,7 @@
       if (p.id === "wang" && !p.fake) G.flags.wangSeen = true;
       await say("", `你拉開門閂。\n${name(p)}跨過門檻，走進了歸雁樓。`, true);
     } else {
-      p.status = "refused"; p.leftHow = "refused";
+      p.status = "refused"; p.leftHow = "refused"; markEnd(p, "");
       G.refusedLast.push(p);
       const r = Math.random();
       if (p.fake) { if (r < R().refusedFakeBack) scheduleBack(p, true); }
@@ -849,7 +851,7 @@
     const [from, seal] = pick(X.from), [face, faceBad] = pick(X.faces[sex]), purpose = pick(X.purposes[sex]);
     const fill = t => t.replace(/\{f\}/g, from.replace("　", "")).replace(/\{p\}/g, purpose.split("　")[0]);
     const def = {
-      id, kind: "passer", art: look.art, name: X.tag + X.seq[(G.passerSeq - 1) % X.seq.length], room: "dorm", prefs: ["hall"],
+      id, kind: "passer", sex, art: look.art, name: X.tag + X.seq[(G.passerSeq - 1) % X.seq.length], room: "dorm", prefs: ["hall"],
       knock: pick(X.knock[sex]),
       doc: { name: nm0, from, age: pick(look.ages), face, faceBad, purpose, date: pick(X.dates),
              dateBad: S.dates[Math.min(S.dates.length - 1, G.night + 1)], seal },
@@ -875,7 +877,7 @@
     Object.values(G.people).filter(p => isPasser(p) && (p.status === "in" || p.status === "locked") && p.passerNight < G.night).forEach(p => {
       const X = S.passers, n = name(p), locked = p.status === "locked";
       lines.push((locked ? (p.fake ? X.leaveLocked : X.leaveLockedReal) : p.fake ? X.leaveFake : X.leaveReal).replace(/\{n\}/g, n));
-      p.status = "gone"; p.leftHow = "passer"; p.returnNight = null;
+      p.status = "gone"; p.leftHow = "passer"; p.returnNight = null; markEnd(p, "住了一晚，離開");
     });
   }
 
@@ -1066,28 +1068,28 @@
     if (G.quarrel && G.quarrel.night < G.night + 1) {
       const x = P(pick([G.quarrel.a, G.quarrel.b]));
       if (x && x.status === "in") {
-        if (keepable(x)) wantLeave(x, C.quarrel.leave.replace(/\{x\}/g, name(x)));
-        else { leaveInn(x, "left"); lines.push(C.quarrel.leave.replace(/\{x\}/g, name(x))); }
+        if (keepable(x)) wantLeave(x, C.quarrel.leave.replace(/\{x\}/g, name(x)), "吵架沒人調解，退房");
+        else { leaveInn(x, "left", "吵架沒人調解，退房"); lines.push(C.quarrel.leave.replace(/\{x\}/g, name(x))); }
       }
       G.quarrel = null;
     }
     if (G.theft) {
       const v = P(G.theft.v);
-      if (v && v.status === "in") { if (keepable(v)) wantLeave(v, C.theft.leave.replace(/\{v\}/g, name(v))); else { leaveInn(v, "left"); lines.push(C.theft.leave.replace(/\{v\}/g, name(v))); } }
+      if (v && v.status === "in") { if (keepable(v)) wantLeave(v, C.theft.leave.replace(/\{v\}/g, name(v)), "錢袋沒找回，退房"); else { leaveInn(v, "left", "錢袋沒找回，退房"); lines.push(C.theft.leave.replace(/\{v\}/g, name(v))); } }
       G.theft = null;
     }
     Object.values(G.people).forEach(q => {
       if (q.sober !== undefined && q.status === "locked") { q.status = "in"; q.loc = "hall"; lines.push(C.drunk.release.replace(/\{a\}/g, name(q))); }
       delete q.sober;
       if (q.hurt && q.status === "in" && G.night >= q.hurt.deadline) {
-        q.status = "dead"; q.diedOfWounds = true; q.hurt = null;
+        q.status = "dead"; q.diedOfWounds = true; q.hurt = null; markEnd(q, "傷重不治");
         lines.push(C.died.replace(/\{t\}/g, name(q)));
       }
     });
     // 阿福追啞姑：每兩夜前進一步
     const af = P("afu"), yg = P("yagu"), AC = S.afuCourt;
     if (G.lovers.includes("yagu") && af && af.status === "in" && !af.fake) {
-      af.leftReason = "special"; leaveInn(af, "left"); lines.push(AC.lost);
+      af.leftReason = "special"; leaveInn(af, "left", "啞姑選了你，黯然離開"); lines.push(AC.lost);
     } else if (af && yg && af.status === "in" && yg.status === "in" && !af.fake && !yg.fake && !G.flags.afuYagu && !G.lovers.includes("yagu") && AC.nights.includes(G.night)) {
       G.afuCourt = (G.afuCourt || 0) + 1;
       lines.push(AC.steps[G.afuCourt - 1]);
@@ -1124,21 +1126,21 @@
     });
 
     Object.values(G.people).filter(p => p.hanEscape && p.status === "locked").forEach(p => {
-      p.hanEscape = null; leaveInn(p, "left");
-      lines.push(S.hanCall.escape);
+      p.hanEscape = null; leaveInn(p, "left", "從柴房逃走");
+      lines.push(S.hanCall.escape.replace(/\{n\}/g, name(p)));
       const h = P("han"); if (h) note(h, S.hanCall.escapeNote, 3);
     });
     const stay = G.noLeave; G.noLeave = false;
     if (G.ferry) {
       G.ferry = false;
       const cand = active().filter(p => S.people[p.id].kind === "guest" && !p.fake);
-      if (cand.length && Math.random() < 0.6 && !stay) { const f = pick(cand), t = S.doorEvents.ferryLeave.replace(/\{n\}/g, name(f)); if (keepable(f)) wantLeave(f, t); else { leaveInn(f, "left"); lines.push(t); } }
+      if (cand.length && Math.random() < 0.6 && !stay) { const f = pick(cand), t = S.doorEvents.ferryLeave.replace(/\{n\}/g, name(f)); if (keepable(f)) wantLeave(f, t, "渡口開船，搭船離開"); else { leaveInn(f, "left", "渡口開船，搭船離開"); lines.push(t); } }
     }
-    if (!stay) G.griefQueue.forEach(({ id, text }) => {
+    if (!stay) G.griefQueue.forEach(({ id, text, why }) => {
       const o = P(id);
       if (o && o.status === "in") {
-        if (keepable(o)) wantLeave(o, text);
-        else { leaveInn(o, "left"); lines.push(text); }
+        if (keepable(o)) wantLeave(o, text, why || "心寒離開");
+        else { leaveInn(o, "left", why || "心寒離開"); lines.push(text); }
       }
     });
     if (!stay) G.griefQueue = [];
@@ -1147,7 +1149,7 @@
       const leaver = active().filter(p => S.people[p.id].kind === "guest");
       if (leaver.length) {
         const l = pick(leaver), t = `${name(l)}一大早就結了帳，冒雨走了。昨天的事，嚇壞了他們。`;
-        if (keepable(l)) wantLeave(l, t); else { leaveInn(l, "left"); lines.push(t); }
+        if (keepable(l)) wantLeave(l, t, "被樓裡的事嚇得退房"); else { leaveInn(l, "left", "被樓裡的事嚇得退房"); lines.push(t); }
       }
       G.pendingLeave = false;
     }
@@ -1307,7 +1309,7 @@
       else {
         if (S.mute && a.id === S.mute.id) await say("", fill2(C.fight.leaveMute, a, b), true);
         else await say(name(a), fill2(C.fight.leave, a, b), true);
-        if (keepable(a)) wantLeave(a, fill2(C.fight.gone, a, b)); else leaveInn(a, "left");
+        if (keepable(a)) wantLeave(a, fill2(C.fight.gone, a, b), "打架後離開"); else leaveInn(a, "left", "打架後離開");
       }
       if (b.fake) await say("", fill2(C.fight.fakeHurt, a, b), true);
       hurt(b, "injured");
@@ -1359,13 +1361,13 @@
       G.coins -= E.winePrice; updateTopbar();
       const avg = (Math.max(0, a.affection) + Math.max(0, b.affection)) / 2;
       if (Math.random() < 0.5 + avg * 0.1) { affect(a, 1); affect(b, 1); await say("", t(C.wineOk), true); }
-      else { await say("", t(C.wineFail), true); [a, b].forEach(x => { if (Math.random() < 0.5) G.griefQueue.push({ id: x.id, text: C.leave.replace(/\{x\}/g, name(x)) }); }); }
+      else { await say("", t(C.wineFail), true); [a, b].forEach(x => { if (Math.random() < 0.5) G.griefQueue.push({ id: x.id, text: C.leave.replace(/\{x\}/g, name(x)), why: "調解不成，退房" }); }); }
     } else {
       const loser = c === "a" ? b : a;
       affect(loser, -2);
       if (S.locations[roomOf(loser)]) loser.loc = roomOf(loser);
       await say("", C.sided.replace(/\{x\}/g, name(loser)), true);
-      if (Math.random() < 0.5) G.griefQueue.push({ id: loser.id, text: C.leave.replace(/\{x\}/g, name(loser)) });
+      if (Math.random() < 0.5) G.griefQueue.push({ id: loser.id, text: C.leave.replace(/\{x\}/g, name(loser)), why: "調解時你沒站他那邊，退房" });
     }
     await showLocation();
   }
@@ -1597,7 +1599,7 @@
     } else {
       SFX.sting();
       if (pl.found) await narrate([fillPlot(S.plot.murder)]);
-      v.status = "murdered"; v.killedBy = c.id; G.murdered = v.id; G.sanity -= 10; G.letterMissed = !pl.found;
+      v.status = "murdered"; v.killedBy = c.id; markEnd(v, ""); G.murdered = v.id; G.sanity -= 10; G.letterMissed = !pl.found;
     }
     G.plot = null;
   }
@@ -1642,13 +1644,19 @@
     Object.entries(c.item || {}).forEach(([k, n]) => { G.items[k] += n; });
     if (c.lock && P(c.lock)) { P(c.lock).status = "locked"; P(c.lock).loc = "woodshed"; }
     await playLines(c.lines);
-    (c.leave || []).forEach(id => { const q = P(id); if (q) { q.leftReason = "special"; leaveInn(q, "left"); } });
+    (c.leave || []).forEach(id => { const q = P(id); if (q) { q.leftReason = "special"; leaveInn(q, "left", (S.leaveWhy[c.flag] || {})[id] || "隨事件離開"); } });
     renderFigures();
   }
 
   // 換場景時先清掉對話框，免得上一個畫面的字在淡入後閃一下
   function blankDialog() { $("speaker").textContent = ""; $("text").textContent = ""; }
   function clearFigures() { $("figures").innerHTML = ""; }
+  // 畫面上出現已識破的畫皮 → 緊張配樂；換到沒有牠的畫面就淡回去
+  function syncDread(force) {
+    const on = force === true || (!!G && !!document.querySelector("#figures .fig.known") && $("result").classList.contains("hidden"));
+    SFX.setDread(on);
+  }
+  new MutationObserver(() => syncDread()).observe($("figures"), { childList: true });
   const dayOpen = () => G && G.phase === "day" && !G.closing;   // 白天、而且還沒開始入夜
   function renderFigures() {
     const box = $("figures");
@@ -2189,7 +2197,7 @@
       if (c.fillSalt) G.items.salt = capOf("salt");
       if (c.coins) { G.coins += c.coins; updateTopbar(); }
       await playLines(c.lines);
-      (c.leave || []).forEach(id => { const q = P(id); if (q) { q.leftReason = "special"; leaveInn(q, "left"); } });
+      (c.leave || []).forEach(id => { const q = P(id); if (q) { q.leftReason = "special"; leaveInn(q, "left", (S.leaveWhy[c.flag] || {})[id] || "隨託付離開"); } });
       if (c.lover) await loveUp(P(q.owner), 2);
     }
     if (step.flag) G.flags[step.flag] = true;
@@ -2343,7 +2351,7 @@
       await say(name(b), R_.caught[b.id], true);
       const r = Math.random();
       G.lovers = G.lovers.filter(x => x !== b.id); b.love = 0; refreshLover();
-      if (r < 0.5) { await say("", R_.jealousLeave.replace(/\{n\}/g, name(b)), true); leaveInn(b, "left"); continue; }
+      if (r < 0.5) { await say("", R_.jealousLeave.replace(/\{n\}/g, name(b)), true); leaveInn(b, "left", "吃醋離開"); continue; }
       if (r < 0.8) {
         await say("", R_.jealousDrug.replace(/\{n\}/g, name(b)), true);
         G.sleepUntil = G.night + 2;
@@ -2485,6 +2493,14 @@
     return "♥".repeat(n) + "♡".repeat(5 - n);
   };
   const ST = { in: "在樓裡", locked: "關在柴房", dead: "死了", gone: "離開了", refused: "被拒於門外", out: "", murdered: "被畫皮殺害" };
+  // 狀態＋什麼時候、為什麼（離開、死亡、被拒）
+  const stText = p => {
+    const s = ST[p.status] || "";
+    if (!["gone", "dead", "murdered", "refused"].includes(p.status)) return s;
+    const n = p.endNight || p.knockNight;
+    const why = p.status === "refused" ? "" : p.endWhy;
+    return n ? `${s}（${S.dates[n - 1]}${why ? "・" + why : ""}）` : s;
+  };
 
   // ---------- 線索簿（分頁：線索／人物一覽） ----------
   let journalTab = "clues";
@@ -2518,7 +2534,7 @@
     } else if (journalTab === "people") {
       body = `<p class="journal-note">點人物看詳細資料。還沒遇過的人只會顯示剪影。</p><div class="truth roster-grid">${ROSTER().map(id => {
         const p = P(id), met = p && p.met;
-        return personCard(id, met, met ? `<div class="st">${ST[p.status] || ""}${revealed(p) ? "・畫皮" : ""}</div>` : "", met && revealed(p), met ? figOf(p) : undefined);
+        return personCard(id, met, met ? `<div class="st">${stText(p)}${revealed(p) ? "・畫皮" : ""}</div>` : "", met && revealed(p), met ? figOf(p) : undefined);
       }).join("")}</div>`;
     } else {
       const qrows = S.quests.filter(q => G.quests[q.id] && (G.quests[q.id].step > 0 || G.quests[q.id].broken)).map(q => {
@@ -2546,7 +2562,7 @@
   function personDetail(id) {
     const p = P(id), d = S.people[id], pr = S.profiles[id] || {};
     const rows = [`<p>${pr.bio || ""}</p>`];
-    rows.push(`<p class="kv"><span>狀態</span>${ST[p.status] || ""}${revealed(p) ? "・<b class='red'>已現形：畫皮</b>" : ""}${G.lovers.includes(id) ? "・<b class='love'>戀人</b>" : ""}</p>`);
+    rows.push(`<p class="kv"><span>狀態</span>${stText(p)}${revealed(p) ? "・<b class='red'>已現形：畫皮</b>" : ""}${G.lovers.includes(id) ? "・<b class='love'>戀人</b>" : ""}</p>`);
     if (p.status !== "out") {
       rows.push(`<p class="kv"><span>好感</span>${hearts(p.affection)}</p>`);
       if (isTarget(p)) rows.push(`<p class="kv"><span>情意</span>${flowers(loveOf(p))}${loveOf(p) < RM().flirtAt ? `　（情意 ${RM().flirtAt} 解鎖曖昧）` : loveOf(p) < RM().confessAt ? `　（情意 ${RM().confessAt} 解鎖表白）` : ""}</p>`);
@@ -2575,7 +2591,7 @@
   function openCodex(tab) {
     if (tab) codexTab = tab;
     const c = codexGet();
-    const tabs = `<div class="tabs">${[["people", "人　物"], ["endings", "結　局"], ["titles", "稱　號"], ["lex", "名　錄"]].map(([k, t]) => `<button data-tab="${k}" class="${codexTab === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+    const tabs = `<div class="tabs">${[["people", "人　物"], ["endings", "結　局"],["titles", "稱　號"], ["lex", "名　錄"]].map(([k, t]) => `<button data-tab="${k}" class="${codexTab === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
     let body = "";
     if (codexTab === "lex") body = lexHtml(c.lex);
     else if (codexTab === "people") {
@@ -2583,22 +2599,36 @@
       body = `<p class="journal-note">遇過的人：${n}／${ids.length}</p><div class="truth roster-grid">${ids.map(id => personCard(id, c.met[id])).join("")}</div>`;
     } else if (codexTab === "endings") {
       const keys = Object.keys(S.endings);
+      // 看過的結局旁邊放插圖縮圖（TOWN_DATA.endings：結局 → 圖檔；舊版是陣列，就不放）
+      const EA0 = (window.TOWN_DATA || {}).endings || {}, EA = Array.isArray(EA0) ? {} : EA0;
       const node = n => n.k ? (() => {
-        const v = S.endings[n.k], seen = c.endings[n.k];
-        return `<li class="leaf${seen ? " seen" : ""}"><span class="nm${seen ? (v.bad ? " red" : " gold") : ""}">${seen ? v.title : "？？？"}</span><span class="cond">條件：${n.cond}</span>${seen ? `<span class="ds">${v.desc.replace(/\{[lk]\}/g, "她").replace(/\n/g, " ")}</span>` : ""}</li>`;
+        const v = S.endings[n.k], seen = c.endings[n.k], img = seen && EA[n.k];
+        const thumb = img ? `<span class="thumb" data-img="${img}" data-cap="${v.title}" style="background-image:url(assets/${img})" title="看插圖"></span>` : "";
+        return `<li class="leaf${seen ? " seen" : ""}${img ? " has-art" : ""}">${thumb}<span class="nm${seen ? (v.bad ? " red" : " gold") : ""}">${seen ? v.title : "？？？"}</span><span class="cond">條件：${n.cond}</span>${seen ? `<span class="ds">${v.desc.replace(/\{[lk]\}/g, "她").replace(/\n/g, " ")}</span>` : ""}</li>`;
       })() : `<li class="branch"><span class="bl">${n.label}</span><ul>${n.children.map(node).join("")}</ul></li>`;
       body = `<p class="journal-note">看過的結局：${keys.filter(k => c.endings[k]).length}／${keys.length}</p><ul class="etree"><li class="branch root"><span class="bl">第一夜</span><ul>${S.endingTree.map(node).join("")}</ul></li></ul>`;
     } else {
       const all = [...Object.values(S.titles), ...S.epilogues.filter(e => e.title).map(e => ({ name: e.title, desc: "後日談" })), { name: "有情人", desc: "戀人的後日談" }];
       const uniq = all.filter((t, i) => all.findIndex(x => x.name === t.name) === i);
-      body = `<p class="journal-note">拿過的稱號：${uniq.filter(t => c.titles[t.name]).length}／${uniq.length}</p><div class="shop">${uniq.map(t => c.titles[t.name]
+      body = `<p class="journal-note">拿過的稱號：${uniq.filter(t => c.titles[t.name]).length}／${uniq.length}</p><div class="shop titles">${uniq.map(t => c.titles[t.name]
         ? `<div class="item"><span class="nm gold">【${t.name}】</span><span class="ds">${t.desc}</span></div>`
         : `<div class="item"><span class="nm">【？？？】</span><span class="ds">尚未取得</span></div>`).join("")}</div>`;
     }
     openPanel("圖　鑑", tabs + body, b => {
       b.querySelectorAll("[data-tab]").forEach(x => x.addEventListener("click", () => openCodex(x.dataset.tab)));
       b.querySelectorAll(".card.click").forEach(x => x.addEventListener("click", () => codexDetail(x.dataset.id)));
+      b.querySelectorAll(".etree .thumb").forEach(x => x.addEventListener("click", () => viewArt(x.dataset.img, x.dataset.cap)));
     });
+  }
+  // 全螢幕看一張插圖，點任何地方或按 Esc 關閉
+  function viewArt(img, cap) {
+    const v = document.createElement("div");
+    v.className = "art-view";
+    v.innerHTML = `<div class="art-img" style="background-image:url(assets/${img})"></div><div class="art-cap">${cap || ""}</div>`;
+    const close = e => { if (e.type === "keydown" && e.key !== "Escape") return; e.stopPropagation(); v.remove(); document.removeEventListener("keydown", close, true); };
+    v.addEventListener("click", close);
+    document.addEventListener("keydown", close, true);
+    document.body.appendChild(v);
   }
   function codexDetail(id) {
     const c = codexGet(), d = S.people[id], pr = S.profiles[id] || {};
@@ -2990,7 +3020,7 @@
     delete G.truth.told.wang;                       // 她走了，不算「知道真相還願意留下」
     G.flags.wangLeft = true;
     await playLines(W.leave);
-    leaveInn(p, "left"); p.returnNight = null;
+    leaveInn(p, "left", "知道真相後離開"); p.returnNight = null;
     await afterAction(null);
   }
   async function tellTruth(p) {
@@ -3175,7 +3205,7 @@
     const ws0 = p.known && p.fake ? witnessesOf(p) : null;
     const K = S.knownReact;
     if (ws0) await say(fakeName(p), pick(K.expelTaunt), true);       // 被趕出門之前，回頭嘲諷一句
-    leaveInn(p, "expelled");
+    leaveInn(p, "expelled", "被你趕出去");
     await say("", fill(S.dispose.expelText, p), true);
     if (ws0) {                                          // 牠已經走了，在場的人用剛剛的名單
       markDisposal("expel");
@@ -3199,15 +3229,17 @@
   }
   async function exposeMaster(p) {
     G.masterExposed = true; p.known = true;
-    if (p.status === "in" || p.status === "locked") { /* 現形但還在 */ }
-    await say("", S.master.exposedEffect, true);
+    const alive = p.status === "in" || p.status === "locked";
+    if (alive) syncDread(true);                          // 現形但還活著：緊張配樂
+    // 殺死的剛好是門主：講清楚；用指認揭穿、還活著：門主現形了
+    await say("", alive ? S.master.exposedEffect : S.master.killedEffect.replace(/\{n\}/g, name(p)), true);
     if (G.memory < S.past.length) await remember();
   }
 
   // 有行兇證據：當面拆穿，效果同硃砂符，但不花道具
   async function confront(p) {
     spend(); setActions([]);
-    p.known = true; SFX.sting();
+    p.known = true; SFX.reveal(); syncDread(true);
     await say("", fill(S.plot.confront, p), true);
     await knownTaunt(p);
     await witnessReact(p, "reveal");
@@ -3216,7 +3248,7 @@
 
   async function talisman(p) {
     spend(); G.items.talisman--; setActions([]);
-    if (p.fake) { p.known = true; SFX.sting(); await say("", fill(S.dispose.talismanFake, p), true); await knownTaunt(p); await witnessReact(p, "reveal"); }
+    if (p.fake) { p.known = true; SFX.reveal(); syncDread(true); await say("", fill(S.dispose.talismanFake, p), true); await knownTaunt(p); await witnessReact(p, "reveal"); }
     else { affect(p, -2); await say("", fill(S.dispose.talismanReal, p), true); }
     await afterAction(p);
   }
@@ -3247,7 +3279,7 @@
     if (!han.fake) {
       await say(name(han), pick(H_.real), true);
       await say(fakeName(p), pick(H_.taunt), true);
-      p.status = "dead"; G.stats.killedFakes++;
+      p.status = "dead"; G.stats.killedFakes++; markEnd(p, "被韓九處決"); SFX.killFake();
       G.coins += H_.bounty; updateTopbar();
       await say("", H_.done.replace("{c}", H_.bounty), true);
       affect(han, 1); markDisposal("han");
@@ -3277,7 +3309,7 @@
       const c = await choose(K.ask, [{ label: K.yes, value: "yes" }, { label: K.no, value: "no" }, ...(hanAvail(p) ? [{ label: K.han, value: "han" }] : [])]);
       if (c === "yes") {
         await say("", K.yesText.replace(/\{n\}/g, name(p)), true);
-        leaveInn(p, "left");
+        leaveInn(p, "left", "被你放走");
         const clue = G.master && !G.masterExposed ? nextClue() : null;
         if (clue) await say("", K.clue.replace("{c}", clue), true);
         else { G.coins += K.coinsAmount; updateTopbar(); await say("", K.coins.replace(/\{n\}/g, name(p)), true); }
@@ -3388,14 +3420,24 @@
     return afterAction(p);
   }
 
+  // 驚呼的聲音類型：男、女、小孩、老人；啞姑只有氣音
+  function voiceOf(p) {
+    const VO = S.voices || {};
+    if (VO[p.id]) return VO[p.id];
+    const d = S.people[p.id] || {}, t = S.traits[p.id];
+    if (d.kind === "passer") return d.sex === "f" ? "f" : "m";
+    if (!t) return "m";
+    return t.age === "老" ? (t.sex === "女" ? "old_f" : "old_m") : t.sex === "女" ? "f" : "m";
+  }
   async function doKill(p, opts) {
     if (!opts.noSpend) spend();
     G.items.peach--; setActions([]);
-    p.status = "dead";
+    p.status = "dead"; markEnd(p, "被你用桃木釘刺死");
     const seenBy = witnessesOf(p);
     if (p.fake) {
       G.stats.killedFakes++; markDisposal("kill");
       G.coins += E.bounty; updateTopbar();
+      SFX.killFake(); SFX.gasp(seenBy.map(voiceOf), false);
       await say("", fill(S.dispose.killFake, p, { b: E.bounty }), true);
       await witnessReact(p, "kill");
       seenBy.forEach(w => { if (!w.fake) { affect(w, S.affection.witnessUp); w.vouch = true; } });   // 親眼看過，之後會替你說話
@@ -3403,7 +3445,7 @@
       else { const c = nextClue(); if (c) await say("", S.master.dying.replace("{c}", c), true); }
     } else {
       G.sanity -= 25; updateTopbar();
-      SFX.sting();
+      SFX.killReal(); SFX.gasp(seenBy.map(voiceOf), true);
       await say("", fill(S.dispose.killReal, p), true);
       if (seenBy.length) {
         // 有人看見：縣衙警告、目擊者記恨、可能退房
@@ -3415,7 +3457,7 @@
         if (!opts.verdict) seenBy.forEach(w => {
           if (w.fake || bonded(w.id, p.id)) return;            // 有牽絆的人另外用心碎的台詞離開
           affect(w, -3);
-          if (Math.random() < 0.5) G.griefQueue.push({ id: w.id, text: S.witness.leaveText.replace(/\{w\}/g, name(w)) });
+          if (Math.random() < 0.5) G.griefQueue.push({ id: w.id, text: S.witness.leaveText.replace(/\{w\}/g, name(w)), why: "看見你殺人，離開" });
         });
       } else {
         // 沒人看見：可以推給畫皮，不會有縣衙警告
@@ -3426,7 +3468,7 @@
       // 死者親近的人，明早會離開（就算以為是畫皮幹的，一樣心碎）
       S.bonds.forEach(b => {
         const other = b.a === p.id ? b.b : b.b === p.id ? b.a : null;
-        if (other && P(other) && P(other).status === "in" && !P(other).fake && !G.griefQueue.some(g => g.id === other)) G.griefQueue.push({ id: other, text: b.grief[other] });
+        if (other && P(other) && P(other).status === "in" && !P(other).fake && !G.griefQueue.some(g => g.id === other)) G.griefQueue.push({ id: other, text: b.grief[other], why: "親近的人死了，傷心離開" });
       });
     }
     await afterAction(null);
@@ -3524,8 +3566,8 @@
       const guests = active().filter(p => ["guest", "passer"].includes(S.people[p.id].kind) && !p.fake);
       if (guests.length && Math.random() < 0.5 && !G.noLeave) {
         const st = pick(guests), t = F.shortLeave.replace(/\{n\}/g, name(st));
-        if (keepable(st)) { wantLeave(st, t); await staffStay(); }
-        else { leaveInn(st, "left"); await say("", t, true); }
+        if (keepable(st)) { wantLeave(st, t, "斷糧，餓著肚子離開"); await staffStay(); }
+        else { leaveInn(st, "left", "斷糧，餓著肚子離開"); await say("", t, true); }
       }
       G.foodShortSeen = true;
     }
@@ -3654,6 +3696,7 @@
   }
 
   function ending(key) {
+    SFX.setDread(false);
     const v = S.endings[key];
     G.phase = "end";
     clearFigures();
@@ -3781,7 +3824,7 @@
   function serialize(kind) {
     const copy = { ...G, done: [...G.done], refusedLast: [], people: {} };
     Object.entries(G.people).forEach(([id, p]) => { const q = { ...p, asked: [...p.asked] }; delete q._resolve; copy.people[id] = q; });
-    return { v: 5, kind, savedAt: Date.now(), night: G.night, coins: G.coins, G: copy };
+    return { v: 5, kind, savedAt: Date.now(), night: G.night, coins: G.coins, G: copy, log: LOG.slice() };
   }
   function writeSave(slot, kind) {
     try { localStorage.setItem(saveKey(slot), JSON.stringify(serialize(kind))); return true; }
@@ -3833,7 +3876,7 @@
   }
 
   function showTitle() {
-    coachEnd();
+    coachEnd(); SFX.setDread(false);
     resetFlow();
     G = null;
     setScene("title.jpg");
@@ -3854,6 +3897,7 @@
     const d = readSave(slot);
     if (!d) return;
     LOG.length = 0;
+    (d.log || []).forEach(l => LOG.push(l));          // 舊存檔沒有紀錄
     SFX.init();
     resetFlow();
     $("title-screen").classList.add("hidden");
