@@ -370,22 +370,39 @@
       say(speaker, prompt);
     });
   }
-  // 夥計要走：可以花錢慰留
+  // 要走的人裡，夥計和可以當伴侶的人可以花錢慰留
+  const keepable = p => !!p && !p.fake && (S.people[p.id].kind === "staff" || RM().targets.includes(p.id));
+  const wantLeave = (p, text) => (G.staffWant = G.staffWant || []).push({ id: p.id, text });
   async function staffStay() {
-    const want = [...new Set(G.staffWant || [])]; G.staffWant = [];
+    const seen = new Set();
+    const want = (G.staffWant || []).map(w => typeof w === "string" ? { id: w } : w).filter(w => !seen.has(w.id) && seen.add(w.id));
+    G.staffWant = [];
     const X = S.staffStay;
-    for (const id of want) {
-      const p = P(id);
+    for (const w of want) {
+      const p = P(w.id);
       if (!p || p.status !== "in") continue;
-      const n = name(p), mute = S.mute && id === S.mute.id;
+      const n = name(p), mute = S.mute && w.id === S.mute.id, staff = S.people[w.id].kind === "staff";
       $("hud").classList.remove("hidden");
       const keep = await choose((mute ? X.askMute : X.ask).replace(/\{n\}/g, n), [
         { label: X.keep.replace("{c}", X.cost), value: true, disabled: G.coins < X.cost },
         { label: X.let.replace("{n}", n), value: false }]);
-      if (keep) { G.coins -= X.cost; affect(p, 1); updateTopbar(); await say("", (mute ? X.keptMute : X.kept).replace(/\{n\}/g, n).replace("{c}", X.cost), true); }
-      else { leaveInn(p, "left"); await say("", X.gone.replace(/\{n\}/g, n), true); }
+      if (keep) { G.coins -= X.cost; affect(p, 1); updateTopbar(); await say("", (mute ? X.keptMute : staff ? X.kept : X.keptGuest).replace(/\{n\}/g, n).replace("{c}", X.cost), true); }
+      else { leaveInn(p, "left"); await say("", w.text || X.gone.replace(/\{n\}/g, n), true); }
     }
     return false;
+  }
+  // 吵架、偷竊的任務：有一方已經不在樓裡，就作罷
+  async function staleTasks() {
+    const away = id => !P(id) || !["in", "locked"].includes(P(id).status);
+    const C = S.crowd;
+    if (G.quarrel && (away(G.quarrel.a) || away(G.quarrel.b))) {
+      const x = away(G.quarrel.a) ? G.quarrel.a : G.quarrel.b; G.quarrel = null;
+      await say("", C.quarrel.off.replace(/\{x\}/g, name(P(x))), true);
+    }
+    if (G.theft && (away(G.theft.v) || away(G.theft.t))) {
+      const v = G.theft.v; G.theft = null;
+      if (away(v)) await say("", C.theft.off.replace(/\{v\}/g, name(P(v))), true);
+    }
   }
   // 心神：快見底時警告一次；歸零就崩潰
   async function mindCheck() {
@@ -523,7 +540,9 @@
 
   function makeFake(p) {
     p.fake = true;
-    p.tell = pick(S.people[p.id].noEyes ? ["hand", "doc"] : TELL_TYPES);   // 蒙著眼的人，照不出眼睛的破綻
+    // 破綻偏向眼睛（眼 50%、手 25%、路引 25%）；蒙著眼的人照不出眼睛，只會是手或路引
+    const r = Math.random();
+    p.tell = S.people[p.id].noEyes ? pick(["hand", "doc"]) : r < 0.5 ? "eye" : r < 0.75 ? "hand" : "doc";
   }
 
   function updateTopbar() {
@@ -676,6 +695,13 @@
       const R0 = S.rules.find(r => r.id === "fire");
       note(p, R0.note, 2);
       await say("", R0.flinch.replace(/\{n\}/g, name(p)));
+    }
+    // 破綻不在眼睛的畫皮：偶爾有細微的異樣（活人也偶爾會，所以只是弱線索）
+    const O = S.lampOdd;
+    if (!S.people[p.id].noEyes && !(p.fake && p.tell === "eye") && Math.random() < (p.fake ? O.fake : O.real)) {
+      note(p, O.note, 1);
+      await sleep(400);
+      await say("", pick(O.text));
     }
     setActions(doorActions(p));
   }
@@ -1025,14 +1051,14 @@
     if (G.quarrel && G.quarrel.night < G.night + 1) {
       const x = P(pick([G.quarrel.a, G.quarrel.b]));
       if (x && x.status === "in") {
-        if (S.people[x.id].kind === "staff") (G.staffWant = G.staffWant || []).push(x.id);
+        if (keepable(x)) wantLeave(x, C.quarrel.leave.replace(/\{x\}/g, name(x)));
         else { leaveInn(x, "left"); lines.push(C.quarrel.leave.replace(/\{x\}/g, name(x))); }
       }
       G.quarrel = null;
     }
     if (G.theft) {
       const v = P(G.theft.v);
-      if (v && v.status === "in") { leaveInn(v, "left"); lines.push(C.theft.leave.replace(/\{v\}/g, name(v))); }
+      if (v && v.status === "in") { if (keepable(v)) wantLeave(v, C.theft.leave.replace(/\{v\}/g, name(v))); else { leaveInn(v, "left"); lines.push(C.theft.leave.replace(/\{v\}/g, name(v))); } }
       G.theft = null;
     }
     Object.values(G.people).forEach(q => {
@@ -1091,12 +1117,12 @@
     if (G.ferry) {
       G.ferry = false;
       const cand = active().filter(p => S.people[p.id].kind === "guest" && !p.fake);
-      if (cand.length && Math.random() < 0.6 && !stay) { const f = pick(cand); leaveInn(f, "left"); lines.push(S.doorEvents.ferryLeave.replace(/\{n\}/g, name(f))); }
+      if (cand.length && Math.random() < 0.6 && !stay) { const f = pick(cand), t = S.doorEvents.ferryLeave.replace(/\{n\}/g, name(f)); if (keepable(f)) wantLeave(f, t); else { leaveInn(f, "left"); lines.push(t); } }
     }
     if (!stay) G.griefQueue.forEach(({ id, text }) => {
       const o = P(id);
       if (o && o.status === "in") {
-        if (S.people[id].kind === "staff") (G.staffWant = G.staffWant || []).push(id);
+        if (keepable(o)) wantLeave(o, text);
         else { leaveInn(o, "left"); lines.push(text); }
       }
     });
@@ -1105,8 +1131,8 @@
     if (G.pendingLeave && !stay) {
       const leaver = active().filter(p => S.people[p.id].kind === "guest");
       if (leaver.length) {
-        const l = pick(leaver); leaveInn(l, "left");
-        lines.push(`${name(l)}一大早就結了帳，冒雨走了。昨天的事，嚇壞了他們。`);
+        const l = pick(leaver), t = `${name(l)}一大早就結了帳，冒雨走了。昨天的事，嚇壞了他們。`;
+        if (keepable(l)) wantLeave(l, t); else { leaveInn(l, "left"); lines.push(t); }
       }
       G.pendingLeave = false;
     }
@@ -1122,21 +1148,16 @@
     const note1 = (p, t, type) => { if (G.paySeen[p.id]) again[type].push(p); else { G.paySeen[p.id] = true; payNotes.push(t.replace(/\{n\}/g, name(p))); } };
     payers.forEach(p => {
       const pay = (S.pay || {})[p.id];
-      if (!pay || pay.type === "labor") {
-        const c = pay ? pay.coins : E.roomRate;
+      if (!pay) {
         cashCount++;
-        if (p.fake) paperAmt += c;
-        else {
-          cash += c;
-          if (pay) {
-            const done = pay.doneFlag && G.flags[pay.doneFlag];
-            if (done && !G.paySeen[p.id + ":done"]) { G.paySeen[p.id + ":done"] = true; payNotes.push(pay.textDone); }
-            else if (!G.paySeen[p.id] && p.admittedNight === G.night - 1) payNotes.push(S.payFirst.replace(/\{n\}/g, name(p)).replace("{c}", c));   // 昨晚才到：先用身上的錢抵
-            else note1(p, pay.text, "labor");
-          }
-        }
+        if (p.fake) paperAmt += E.roomRate; else cash += E.roomRate;
+      } else if (pay.type === "labor") {
+        // 以工抵租：不收錢；畫皮也照樣說得像模像樣（看不出來）
+        const done = pay.doneFlag && G.flags[pay.doneFlag] && !p.fake;
+        if (done && !G.paySeen[p.id + ":done"]) { G.paySeen[p.id + ":done"] = true; payNotes.push(pay.textDone); }
+        else note1(p, pay.text, "labor");
       } else if (pay.type === "help") {
-        if (p.fake) payNotes.push(pay.fakeText);
+        if (p.fake) payNotes.push(pay.fakeText.replace(/\{n\}/g, name(p)));
         else { G.food = (G.food || 0) + (pay.food || 1); helpFood += pay.food || 1; note1(p, pay.text, "help"); }
       } else if (pay.type === "errand") { if (p.fake) { if (!p.known) payNotes.push(pay.fakeText); } else note1(p, pay.text, "errand"); }
     });
@@ -1145,7 +1166,7 @@
     if (again.help.length) payNotes.push(RP.help.replace("{l}", list(again.help)).replace("{c}", again.help.reduce((a, p) => a + (S.pay[p.id].food || 1), 0)));
     if (again.errand.length) payNotes.push(RP.errand.replace("{l}", list(again.errand)));
     const rentTotal = cash + paperAmt, gain = cash;
-    let ledger = `你在櫃台點收昨夜的房錢：${cashCount} 位客人，共 ${rentTotal} 文。`;
+    let ledger = cashCount ? `你在櫃台點收昨夜的房錢：${cashCount} 位客人，共 ${rentTotal} 文。` : "昨夜沒有付現錢的客人。";
     if (paperAmt) { ledger += `\n可是有 ${paperAmt} 文……摸起來是紙做的。\n樓裡有人付的是冥錢。你把紙錢收進櫃台的抽屜。`; G.paper = (G.paper || 0) + paperAmt; }
     else if (cashCount) ledger += "\n每一枚都是真銅錢。";
     lines.push(ledger);
@@ -1264,10 +1285,15 @@
       if (!a) return;
       await say("衝突", fill2(C.fight.text, a, b), true);
       if (a.fake) await say("", fill2(C.fight.fakeStay, a, b), true);
-      else { await say(name(a), fill2(C.fight.leave, a, b), true); leaveInn(a, "left"); }
+      else {
+        if (S.mute && a.id === S.mute.id) await say("", fill2(C.fight.leaveMute, a, b), true);
+        else await say(name(a), fill2(C.fight.leave, a, b), true);
+        if (keepable(a)) wantLeave(a, fill2(C.fight.gone, a, b)); else leaveInn(a, "left");
+      }
       if (b.fake) await say("", fill2(C.fight.fakeHurt, a, b), true);
       hurt(b, "injured");
       await say("", fill2(C.fight.hurt, a, b), true);
+      await staffStay();
     } else if (k === "quarrel") {
       const [a, b] = pairPick(pool) || [];
       if (!a) return;
@@ -2753,6 +2779,7 @@
   async function showLocation(text) {
     if (!dayOpen()) return;                          // 已經入夜：晚到的流程直接略過
     if (G.out) return showTown(text);
+    await staleTasks();
     waitingSay = 0;                                  // 回到可以自由操作的畫面：保險起見歸零
     ensureScene(`loc_${G.loc}.jpg`);
     const here = renderFigures();
@@ -3462,7 +3489,10 @@
     if (ate) lines.push((G.famine && qinHelp ? F.morningFamine.replace("{k}", name(cook)) : F.morning).replace("{n}", eaters).replace("{c}", ate).replace("{r}", G.food));
     if (q) {
       const k = inside().filter(p => p.fake && p !== q).length;
-      if (!q.fake && k) { lines.push((G.bowlsSeen ? F.bowls : F.bowlsFirst).replace("{k}", F.num[Math.min(k, 10)])); G.bowlsSeen = true; }
+      if (!q.fake && k) {
+        const room = inside().some(p => p.fake && p !== q && p.hurt);
+        lines.push((G.bowlsSeen ? F.bowls : F.bowlsFirst).replace("{k}", F.num[Math.min(k, 10)]) + (room ? F.bowlsRoom : "")); G.bowlsSeen = true;
+      }
       else if (q.fake && Math.random() < 0.6) lines.push(F.bowlsFake);
     }
     if (short > 0) lines.push(F.short.replace("{c}", short));
@@ -3472,8 +3502,9 @@
       active().forEach(p => affect(p, -1));
       const guests = active().filter(p => ["guest", "passer"].includes(S.people[p.id].kind) && !p.fake);
       if (guests.length && Math.random() < 0.5 && !G.noLeave) {
-        const st = pick(guests); leaveInn(st, "left");
-        await say("", F.shortLeave.replace(/\{n\}/g, name(st)), true);
+        const st = pick(guests), t = F.shortLeave.replace(/\{n\}/g, name(st));
+        if (keepable(st)) { wantLeave(st, t); await staffStay(); }
+        else { leaveInn(st, "left"); await say("", t, true); }
       }
       G.foodShortSeen = true;
     }
