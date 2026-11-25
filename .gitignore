@@ -11,3 +11,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 手機版打包輸出（python mobile/build_mobile.py 重新產生）
+mobile/dist/

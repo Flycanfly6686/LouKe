@@ -1,0 +1,112 @@
+"""
+樓客 手機版打包：把 game/ 複製一份到 mobile/dist/，再加上手機版的追加檔案。
+game/ 裡的檔案一個都不改。
+
+  python mobile/build_mobile.py
+
+做的事：
+  1. 複製 game/（不含 assets/_debug）
+  2. 圖片重新壓縮（jpg 品質 80；png 轉 256 色），檔名不變，下載量比較小
+  3. index.html 加上：手機 meta、App 圖示、manifest、mobile.css、mobile.js
+  4. 產生 manifest.webmanifest、App 圖示、sw.js（離線快取）
+輸出的 mobile/dist/ 整個放上網站（例如 GitHub Pages）就能玩。
+"""
+import hashlib, json, os, shutil
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+GAME = os.path.join(ROOT, "game")
+DIST = os.path.join(HERE, "dist")
+
+# ---- 1. 複製 ----
+if os.path.exists(DIST):
+    shutil.rmtree(DIST)
+shutil.copytree(GAME, DIST, ignore=shutil.ignore_patterns("_debug"))
+
+# ---- 2. 圖片重新壓縮（變大就保留原檔）----
+before = after = 0
+for dp, _, fs in os.walk(DIST):
+    for f in fs:
+        p = os.path.join(dp, f)
+        ext = f.lower().rsplit(".", 1)[-1]
+        if ext not in ("jpg", "jpeg", "png"):
+            continue
+        size0 = os.path.getsize(p); before += size0
+        tmp = p + ".tmp"
+        try:
+            im = Image.open(p)
+            if ext in ("jpg", "jpeg"):
+                im.convert("RGB").save(tmp, "JPEG", quality=80, optimize=True, progressive=True)
+            else:
+                rgba = im.convert("RGBA")
+                rgba.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(tmp, "PNG", optimize=True)
+            if os.path.getsize(tmp) < size0:
+                os.replace(tmp, p)
+            else:
+                os.remove(tmp)
+        except Exception as e:
+            print("略過", f, e)
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        after += os.path.getsize(p)
+print(f"圖片：{before/1048576:.1f} MB → {after/1048576:.1f} MB")
+
+# ---- 3. App 圖示（從標題圖裁出臉）----
+title = Image.open(os.path.join(GAME, "assets", "title.jpg")).convert("RGB")
+face = title.crop((150, 0, 470, 320))
+for name, size in (("icon-512.png", 512), ("icon-192.png", 192), ("apple-touch-icon.png", 180)):
+    face.resize((size, size), Image.LANCZOS).save(os.path.join(DIST, name), "PNG", optimize=True)
+
+# ---- 4. 追加檔案 ----
+shutil.copy(os.path.join(HERE, "mobile.css"), os.path.join(DIST, "mobile.css"))
+shutil.copy(os.path.join(HERE, "mobile.js"), os.path.join(DIST, "mobile.js"))
+
+manifest = {
+    "name": "樓客", "short_name": "樓客", "lang": "zh-Hant",
+    "start_url": "./index.html", "scope": "./", "display": "fullscreen", "orientation": "landscape",
+    "background_color": "#000000", "theme_color": "#000000",
+    "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}],
+}
+with open(os.path.join(DIST, "manifest.webmanifest"), "w", encoding="utf8") as fp:
+    json.dump(manifest, fp, ensure_ascii=False, indent=2)
+
+# ---- 5. index.html ----
+ip = os.path.join(DIST, "index.html")
+html = open(ip, encoding="utf8").read()
+def rep(a, b):
+    global html
+    assert html.count(a) == 1, "index.html 找不到：" + a
+    html = html.replace(a, b, 1)
+rep('<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">\n'
+    '<meta name="apple-mobile-web-app-capable" content="yes">\n'
+    '<meta name="mobile-web-app-capable" content="yes">\n'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
+    '<meta name="apple-mobile-web-app-title" content="樓客">\n'
+    '<meta name="theme-color" content="#000000">\n'
+    '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
+    '<link rel="manifest" href="manifest.webmanifest">')
+rep('<title>樓客 測試版</title>', '<title>樓客</title>')
+rep('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="mobile.css">')
+rep('<script src="assets/data.js"></script>', '<script src="mobile.js"></script>\n<script src="assets/data.js"></script>')
+open(ip, "w", encoding="utf8").write(html)
+
+# ---- 6. sw.js：列出全部檔案，版本號＝內容雜湊 ----
+files, h = [], hashlib.sha1()
+for dp, _, fs in os.walk(DIST):
+    for f in sorted(fs):
+        rel = os.path.relpath(os.path.join(dp, f), DIST).replace("\\", "/")
+        if rel == "sw.js":
+            continue
+        files.append(rel)
+        h.update(rel.encode()); h.update(open(os.path.join(dp, f), "rb").read())
+files.sort(key=lambda r: (r != "index.html", not r.endswith((".js", ".css")), r))   # 程式先抓，圖片後抓
+files.insert(0, "./")
+sw = open(os.path.join(HERE, "sw.template.js"), encoding="utf8").read()
+sw = sw.replace("__VERSION__", h.hexdigest()[:10]).replace("__FILES__", json.dumps(files, ensure_ascii=False))
+open(os.path.join(DIST, "sw.js"), "w", encoding="utf8").write(sw)
+
+total = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(DIST) for f in fs)
+print(f"完成：{DIST}（{len(files)} 個檔案，{total/1048576:.1f} MB，版本 {h.hexdigest()[:10]}）")

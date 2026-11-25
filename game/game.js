@@ -11,6 +11,7 @@
   const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
   const fill = (t, p, extra = {}) => t.replace(/\{n\}/g, p ? S.people[p.id].name : "").replace(/\{b\}/g, extra.b ?? "");
   const TELL_TYPES = ["eye", "hand", "doc"];
+  const taxOf = n => (S.economy.taxBy || {})[n] || S.economy.tax;          // 每次收稅的金額
 
   // ---------- 版面：1em = 舞台寬 / 80 ----------
   const fit = () => { stage.style.fontSize = stage.clientWidth / 80 + "px"; };
@@ -175,6 +176,11 @@
       box = document.createElement("div"); box.id = "coach";
       box.innerHTML = `<p></p><div class="coach-row"><button data-c="skip"></button><button data-c="next"></button></div>`;
       document.body.appendChild(box);
+      // 提示出現時：整個畫面蓋一層（擋住點擊），只有提示框能按；目標周圍挖亮、其他地方調暗
+      const mask = document.createElement("div"); mask.id = "coach-mask";
+      const hole = document.createElement("div"); hole.id = "coach-hole";
+      ["click", "mousedown", "touchstart"].forEach(ev => mask.addEventListener(ev, e => { e.stopPropagation(); e.preventDefault(); }));
+      document.body.appendChild(mask); document.body.appendChild(hole);
       box.addEventListener("click", e => {
         e.stopPropagation();
         const c = e.target.dataset && e.target.dataset.c;
@@ -194,6 +200,7 @@
     box.querySelector("[data-c=skip]").textContent = S.coach.skip;
     box.querySelector("[data-c=next]").textContent = coachState.i === steps.length - 1 ? S.coach.done : S.coach.next;
     box.classList.add("on");
+    $("coach-mask").classList.add("on");
     coachPlace();
   }
   function coachPlace() {
@@ -201,9 +208,16 @@
     document.querySelectorAll(".coach-glow").forEach(x => x.classList.remove("coach-glow"));
     const box = $("coach"), t = coachTarget(S.coach[coachState.group][coachState.i][0]);
     const W = window.innerWidth, H = window.innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
-    if (!t || !t.offsetParent) { box.style.left = (W - bw) / 2 + "px"; box.style.top = H * 0.18 + "px"; return; }
+    const mask = $("coach-mask"), hole = $("coach-hole");
+    if (!t || !t.offsetParent) {
+      hole.classList.remove("on"); mask.classList.add("dim");        // 沒有目標：整個畫面調暗
+      box.style.left = (W - bw) / 2 + "px"; box.style.top = H * 0.18 + "px"; return;
+    }
     t.classList.add("coach-glow");
-    const r = t.getBoundingClientRect();
+    const r = t.getBoundingClientRect(), pad = 6;
+    mask.classList.remove("dim");
+    Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    hole.classList.add("on");
     let top = r.top - bh - 14; if (top < 8) top = Math.min(r.bottom + 14, H - bh - 8);
     const left = Math.max(8, Math.min(W - bw - 8, r.left + r.width / 2 - bw / 2));
     box.style.left = left + "px"; box.style.top = top + "px";
@@ -212,6 +226,7 @@
     coachState = null;
     document.querySelectorAll(".coach-glow").forEach(x => x.classList.remove("coach-glow"));
     const box = $("coach"); if (box) box.classList.remove("on");
+    ["coach-mask", "coach-hole"].forEach(id => { const x = $(id); if (x) x.classList.remove("on", "dim"); });
   }
   window.addEventListener("resize", () => coachPlace());
 
@@ -1176,8 +1191,12 @@
 
     G.coins += gain;
     let money = "";
-    if (E.taxNights.includes(G.night)) { G.coins -= E.tax; money = `繳了縣衙稅銀 ${E.tax} 文，`; }
+    if (E.taxNights.includes(G.night)) { const t = taxOf(G.night); G.coins -= t; money = `繳了縣衙稅銀 ${t} 文，`; }
     lines.push(`${money}你手上還有 ${G.coins} 文。`);
+    if (E.taxNights.includes(G.night + 1) && G.coins >= 0) {           // 明天收稅：先通知
+      const t = taxOf(G.night + 1), W = S.taxWarn;
+      lines.push(W.text.replace("{c}", t) + (G.coins < t ? "\n" + W.short.replace("{h}", G.coins).replace("{d}", t - G.coins) : ""));
+    }
 
     await narrate(lines);
     if (await staffStay()) return;
@@ -2893,7 +2912,9 @@
     const wrong = G.sanity < 20 ? pick(Object.keys(S.items)) : null;     // 心神很低：看錯一樣東西的數量（只是顯示）
     const rows = Object.entries(S.items).map(([k, it]) =>
       `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${k === wrong ? G.items[k] + 1 : G.items[k]}</span></div>`).join("");
-    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins} 文${G.paper ? `　紙錢 ${G.paper} 文（可到城隍廟換銅錢）` : ""}</div><div class="shop">${rows}</div>`);
+    const nt = E.taxNights.find(n => G.phase === "day" ? n > G.night : n >= G.night), W = S.taxWarn;   // 白天時，今早的稅已經收過了
+    const taxLine = nt ? W.next.replace("{n}", nt).replace("{c}", taxOf(nt)) : W.none;
+    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins} 文${G.paper ? `　紙錢 ${G.paper} 文（可到城隍廟換銅錢）` : ""}<br><small>${taxLine}</small></div><div class="shop">${rows}</div>`);
   }
 
   // ---------- 與人物互動 ----------

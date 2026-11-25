@@ -316,6 +316,13 @@ button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(-
 #coach .coach-row { display: flex; justify-content: flex-end; gap: .6em; }
 #coach button { font-size: .9em; padding: .25em .8em; color: var(--teal); background: rgba(10, 40, 36, .6); border: 1px solid var(--teal-line); cursor: pointer; }
 #coach button[data-c=skip] { color: #8aa5a0; border-color: transparent; background: none; }
+/* 提示時：擋住其他點擊，目標周圍亮、其他地方暗 */
+#coach-mask { position: fixed; inset: 0; z-index: 58; display: none; background: transparent; }
+#coach-mask.on { display: block; }
+#coach-mask.dim { background: rgba(0, 0, 0, .62); }
+#coach-hole { position: fixed; z-index: 59; display: none; pointer-events: none; border-radius: 6px;
+              box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62), 0 0 22px 6px rgba(242, 210, 122, .55); }
+#coach-hole.on { display: block; }
 .coach-glow { outline: 2px solid #f2d27a !important; outline-offset: 3px; animation: coachPulse 1.2s ease-in-out infinite; }
 @keyframes coachPulse { 50% { outline-color: rgba(242, 210, 122, .25); } }
 
