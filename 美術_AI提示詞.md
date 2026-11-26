@@ -764,6 +764,18 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 > 親密但不露骨：擁抱、靠肩、牽手、額頭相抵，衣著完整。掌櫃一律從背後或肩後拍，臉被角度或戀人的手擋住。
 > 啞姑那張：她在掌櫃手心寫的是「我、喜、歡、你」（呼應戀愛事件），不要讓 AI 畫出字。
 
+### 23-3. 修羅場結局（選做，`story/`，16:9）
+「修羅場・只留下一位」已經用 §23-2 的戀人 CG；這裡補另外兩種。放進 `素材/story/` 後，`tools/build_town.py` 的 `ENDING_ART` 要加對應（`harem` → `shuraAll`、`shura` → `shuraNone`，並把 `shuraAll` 從 `dawn` 拿掉）。掌櫃的部分照 §23-1。
+負面提示詞在共用的之外再加：`innkeeper's eyes, innkeeper's full face, front view of the innkeeper, text, nudity, revealing clothes, kissing`
+
+| 檔名 | 結局 | 風格前綴 | 英文 | 中文 |
+|---|---|---|---|---|
+| `end_harem` | 修羅場・全都留下（後宮） | 好結局：拿掉 `uncanny, unsettling`，改加 `warm, peaceful, quiet happiness, lighthearted`，光線改成溫暖的日出 | `early morning in an old inn hall after the rain, golden sunlight through the open front door, a long wooden breakfast table, the innkeeper seated in the middle seen from behind, five young women gathered around him: a young woman of 24 with a red plum-blossom huadian mark on her forehead and a silk ruqun dress, a pipa lute on her lap, pouting and tugging his left sleeve; a tall heroic woman of 23 with an old scar across her left eyebrow, high ponytail, dark fitted martial clothes with leather bracers, arms crossed, her long sword leaning on the table, looking away with a reluctant smile; a calm slender Taoist woman of 28 in a lotus crown and grey-teal robe, pouring tea into his cup with a faint knowing smile; a mute girl of 18 in plain grey clothes with hair loosely tied, leaning on his shoulder and sketching him with a piece of charcoal; a slender delicate girl of 17 with a white gauze band over her eyes and embroidery needles pinned at her collar, sitting at his right side gently holding his scarred hand, a crowded, lively, affectionate breakfast scene` | 雨後清晨的老客棧大廳，金色陽光從敞開的大門照進來，一張長木桌擺著早飯，掌櫃坐在正中間（只拍背影），五位年輕女子圍在他身邊：24 歲、額上有紅梅花鈿、穿絲質襦裙的女子，琵琶擱在腿上，嘟著嘴拉他的左袖；23 歲高挑英氣的女子，左眉有舊刀疤、高馬尾、深色勁裝和皮護腕，雙手抱胸，長劍靠在桌邊，別過臉卻忍不住笑；28 歲清瘦冷靜的女道士，戴蓮花道冠、穿灰青色道袍，正替他斟茶，嘴角帶著看穿一切的淺笑；18 歲穿灰衣、頭髮隨意綁起的啞女，靠在他肩上，拿炭筆在紙上畫他；17 歲清秀纖細的少女，雙眼蒙著白紗、領口別著繡花針，坐在他右邊，輕輕握著他帶疤的手；熱鬧、擁擠、充滿感情的早飯場面 |
+| `end_shura` | 修羅場・全走了 | 一般前綴，`uncanny, unsettling` 換成 `lonely, melancholy`，光線改成清冷的灰色晨光 | `dawn in an empty old inn hall after a night of rain, the front door wide open onto a misty river ferry where a single boat is pulling away, the innkeeper sitting alone at a long table seen from behind, shoulders slumped, on the table five cups of cold untouched tea, and things left behind: a red plum-blossom hairpin, a snapped pipa string, a single leather bracer, a folded yellow paper talisman, a charcoal sketch turned face down, a white gauze ribbon, benches pushed back at odd angles as if people left in a hurry, no other people` | 下了一夜雨後的黎明，空蕩蕩的老客棧大廳，大門敞開，外面是起霧的渡口，一艘船正在離岸；掌櫃獨自坐在長桌前（只拍背影），肩膀垮著；桌上擺著五杯沒人碰過、已經涼掉的茶，還有大家留下的東西：一支紅梅髮簪、一根斷掉的琵琶弦、一隻皮護腕、一張摺起的黃符、一張翻面朝下的炭筆畫、一條白紗；長凳東倒西歪，像是大家匆匆離開，沒有其他人 |
+
+> 後宮那張畫滿五位比較有味道；實際觸發時可能只有兩到四位留下，介意的話可以只畫兩三位，其他人只露出袖子、背影或道具。
+> 兩張都要加上 §23-1 的掌櫃描述（英文、中文各一段）。
+
 ---
 
 ### 清單（打勾用）

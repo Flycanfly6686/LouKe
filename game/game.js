@@ -3462,6 +3462,7 @@
     const seenBy = witnessesOf(p);
     if (p.fake) {
       G.stats.killedFakes++; markDisposal("kill");
+      if (p.affection >= 5) G.stats.ghostLove = true;        // 好感拉滿（五顆心）的畫皮，親手釘死：人鬼殊途
       G.coins += E.bounty; updateTopbar();
       SFX.killFake(); SFX.gasp(seenBy.map(voiceOf), false);
       await say("", fill(S.dispose.killFake, p, { b: E.bounty }), true);
@@ -3724,7 +3725,7 @@
   function ending(key) {
     SFX.setDread(false);
     const v = S.endings[key];
-    G.phase = "end";
+    G.phase = "end"; G.endKey = key;
     clearFigures();
     stage.classList.remove("lamp-on", "hands-view", "shaken"); clearFx();
     $("hud").classList.add("hidden");
@@ -3762,6 +3763,7 @@
     if (G.stats.paper > 100) got.push(T.paper);
     if (G.stats.events >= 3) got.push(T.busy);
     if (G.wrongKills > 0 || G.secretKills > 0) got.push(T.killer);
+    if (G.stats.ghostLove) got.push(T.ghostLove);
     epis.forEach(e => e.title && got.push({ name: e.title, desc: "後日談" }));
 
     // 真相簿：每個住過的人翻開，畫皮的那張是紅色的模樣
@@ -3813,6 +3815,54 @@
     };
     box.addEventListener("click", step);
     step();
+  }
+
+  // 片尾字幕：結局圖模糊壓暗當背景，字幕由下往上捲，最後停在一句話
+  const creditsSeen = () => { try { return localStorage.getItem("louke_credits") === "seen"; } catch (e) { return true; } };
+  function credits(done) {
+    try { localStorage.setItem("louke_credits", "seen"); } catch (e) {}
+    const C = S.credits, box = $("credits"), roll = $("credits-roll"), end = $("credits-end"), hint = $("credits-hint");
+    $("credits-bg").style.backgroundImage = $("result").style.backgroundImage || "";
+    roll.innerHTML = `<h1>${C.title}</h1>`
+      + C.roles.map(([r, ns]) => `<div class="cr"><span class="r">${r}</span><span class="n">${ns.join("<br>")}</span></div>`).join("")
+      + `<h3>${C.castLabel}</h3>` + C.cast.map(([r, n]) => `<div class="cr c"><span class="r">${r}</span><span class="n">${n || ""}</span></div>`).join("")
+      + `<h4>${C.townLabel}</h4><p class="th">${C.town.join("<br>")}</p>`
+      + `<h3>${C.thanks.label}</h3><p class="th">${C.thanks.names.join("<br>")}</p><p class="note">${C.thanks.note}</p>`
+      + `<p class="bye">${C.bye}</p>`;
+    end.textContent = C.last; end.classList.remove("on");
+    hint.textContent = C.hint;
+    box.classList.remove("hidden");
+    SFX.setUnease(0); SFX.setAmbience("town:credits:day");
+    // 每一格重新量高度：中途轉手機、縮放視窗也會捲到底
+    let y = box.clientHeight, fast = false, last = performance.now(), raf = 0, stage2 = false, closable = false, t2 = 0;
+    const px = () => (box.clientHeight + roll.offsetHeight) / 70 * (fast ? 5 : 1);   // 正常速度約 70 秒捲完（含登場人物）
+    roll.style.opacity = ""; roll.style.transform = `translateY(${y}px)`;
+    const finish = () => {                                  // 字幕捲完（或按跳過）：只留最後一句
+      if (stage2) return; stage2 = true;
+      cancelAnimationFrame(raf); roll.style.opacity = "0";
+      end.classList.add("on"); hint.textContent = "";
+      t2 = setTimeout(() => { closable = true; hint.textContent = C.back; }, 3500);
+    };
+    const tick = now => {
+      y -= Math.min(0.1, (now - last) / 1000) * px(); last = now;
+      roll.style.transform = `translateY(${y}px)`;
+      if (y <= -roll.offsetHeight) return finish();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const close = () => {
+      cancelAnimationFrame(raf); clearTimeout(t2);
+      box.classList.add("hidden");
+      box.removeEventListener("click", onClick); $("credits-skip").removeEventListener("click", onSkip); document.removeEventListener("keydown", onKey, true);
+      if (G && G.endKey) SFX.setAmbience("town:" + (S.endingMusic[G.endKey] || "endPunish") + ":day");
+      done && done();
+    };
+    const onClick = () => { if (!stage2) { fast = !fast; hint.textContent = fast ? C.slow : C.hint; } else if (closable) close(); };
+    const onSkip = e => { e.stopPropagation(); if (!stage2) finish(); else close(); };
+    const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    box.addEventListener("click", onClick);
+    $("credits-skip").addEventListener("click", onSkip);
+    document.addEventListener("keydown", onKey, true);
   }
 
   // ======================================================
@@ -3974,9 +4024,11 @@
   $("btn-settings").addEventListener("click", openSettings);
   $("btn-title-settings").addEventListener("click", openSettings);
   $("btn-codex").addEventListener("click", () => openCodex());
-  $("btn-again").addEventListener("click", () => begin());
+  // 第一次結局：按重新開始或回主畫面前先播一次謝幕；之後按「謝幕」重看
+  $("btn-again").addEventListener("click", () => creditsSeen() ? begin() : credits(() => begin()));
   $("btn-again").insertAdjacentHTML("afterend", ' <button id="btn-result-title" class="big">回到主畫面</button>');
-  $("btn-result-title").addEventListener("click", showTitle);
+  $("btn-result-title").addEventListener("click", () => creditsSeen() ? showTitle() : credits(showTitle));
+  $("btn-credits").addEventListener("click", () => credits());
   $("btn-notice").addEventListener("click", () => G && G.tells && openDoc(noticeHtml()));
   $("btn-items").addEventListener("click", () => G && openItems());
   $("btn-log").addEventListener("click", () => openLog());

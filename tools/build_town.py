@@ -130,8 +130,10 @@ ENDING_ART = {
     "mind":   ["mindless"],                                    # 失心
     "burned": ["burned"],                                      # 焚樓
     "jail":   ["jailed"],                                      # 冤獄：地牢
-    "dawn":   ["defended", "returning", "human", "shuraAll"],  # 天亮了（修羅場・全都留下也用這張）
-    # 修羅場・全走了、情殺：黑底；修羅場・留下一位：用她的戀人 CG
+    "dawn":   ["defended", "returning", "human"],              # 天亮了
+    "harem":  ["shuraAll"],                                    # 修羅場・全都留下（後宮）
+    "shura":  ["shuraNone"],                                   # 修羅場・全走了
+    # 情殺：黑底；修羅場・留下一位：用她的戀人 CG
     "mask":   ["peel", "faceless"],                            # 面具
     "result": ["result"],                                      # 成果
     "give":   ["give"],                                        # 還皮

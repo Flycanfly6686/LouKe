@@ -449,6 +449,10 @@ window.SFX = (() => {
     // 還皮：最溫柔的一首，慢慢的古琴和清鈴
     endGive: { day: { beat: 1.0, root: 220, home: 4, lo: -1, hi: 5, inst: "qin", vol: 0.24, rhy: [2, 2, 3], rest: [3, 5], drone: [55, 0.02], verb: 0.6, bells: [10, 16], bellF: 440, bassEvery: 4 } },
     // 戀人結局：笛子主旋律、琵琶伴奏、偶爾一聲清鈴；大調五聲、不走音、沒有低鳴
+    // 片尾字幕：慢版笛子、琵琶輕輕撥、遠處的清鈴，帶一點雨
+    credits: {
+      day: { beat: 0.95, root: 261.63, home: 0, lo: -1, hi: 7, inst: "dizi", vol: 0.15, rhy: [2, 1, 1, 2, 3, 4], rest: [2, 4], pipa: 0.22, drone: [65.4, 0.025], verb: 0.62, bells: [9, 14], bellF: 523.25, bassEvery: 4 }
+    },
     love: {
       day: { beat: 0.5, root: 349.23, home: 0, lo: 0, hi: 9, inst: "dizi", vol: 0.15, rhy: [1, 1, 2, 1, 0.5, 0.5, 2, 3], rest: [1.5, 3], pipa: 0.55, verb: 0.5, bells: [7, 12], bellF: 698.46, bassEvery: 2 }
     },

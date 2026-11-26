@@ -93,6 +93,26 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #result-cg p { margin: 0; font-size: 1.3em; line-height: 1.9; color: #f3ead8; white-space: pre-line; text-shadow: 0 0 .4em #000; }
 #result-cg small { display: block; margin-top: .5em; color: rgba(243,234,216,.45); font-size: .8em; }
 .result-inner { width: 86%; text-align: center; }
+/* 片尾字幕 */
+#credits { background: #000; overflow: hidden; cursor: pointer; z-index: 50; }
+#credits-bg { position: absolute; inset: -24px; background-size: cover; background-position: center; filter: blur(7px) brightness(.3); }
+#credits-roll { position: absolute; left: 0; right: 0; top: 0; text-align: center; color: #e6efe9; will-change: transform; transition: opacity .8s; }
+#credits-roll h1 { font-size: 3.2em; letter-spacing: .5em; padding-left: .5em; margin: 0 0 2.4em; color: #e6f7f2; text-shadow: 0 0 .5em rgba(143, 232, 210, .5); }
+#credits-roll .cr { display: flex; justify-content: center; gap: 2.4em; margin: 0 0 2.2em; font-size: 1.15em; line-height: 1.9; }
+#credits-roll .cr .r { width: 9em; text-align: right; color: var(--teal-dim); letter-spacing: .15em; }
+#credits-roll .cr .n { width: 9em; text-align: left; }
+#credits-roll .cr.c { margin: 0 0 .35em; font-size: 1.05em; }
+#credits-roll h4 { margin: 2em 0 .5em; font-size: 1em; font-weight: normal; letter-spacing: .3em; color: var(--teal-dim); }
+#credits-roll h3 { margin: 3.4em 0 .7em; font-size: 1.15em; font-weight: normal; letter-spacing: .3em; color: var(--teal-dim); }
+#credits-roll .th { margin: 0; font-size: 1.15em; line-height: 1.9; }
+#credits-roll .note { margin: .4em 0 0; font-size: .9em; color: rgba(230, 239, 233, .5); }
+#credits-roll .bye { margin: 6em 0 0; font-size: 1.3em; letter-spacing: .4em; padding-left: .4em; }
+#credits-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.7em; letter-spacing: .3em; padding-left: .3em;
+  color: #f3ead8; text-shadow: 0 0 .7em rgba(255, 196, 120, .5); opacity: 0; transition: opacity 2.6s; pointer-events: none; }
+#credits-end.on { opacity: 1; }
+#credits-skip { position: absolute; right: 1.2em; top: 1em; background: transparent; border: 1px solid rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .6);
+  padding: .3em .9em; font: inherit; font-size: .85em; cursor: pointer; }
+#credits-hint { position: absolute; right: 1.4em; bottom: 1em; color: rgba(255, 255, 255, .38); font-size: .8em; }
 #result-title { font-size: 3.4em; margin: 0; letter-spacing: .3em; color: #e6f7f2; text-shadow: 0 0 .5em rgba(143, 232, 210, .5); }
 #result-title.bad { color: var(--blood); text-shadow: 0 0 .5em rgba(200, 53, 44, .6); }
 #result-desc { font-size: 1.2em; color: var(--teal-dim); margin: .4em 0 1.2em; }
