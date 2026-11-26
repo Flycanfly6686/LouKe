@@ -52,9 +52,10 @@ for dp, _, fs in os.walk(DIST):
         after += os.path.getsize(p)
 print(f"圖片：{before/1048576:.1f} MB → {after/1048576:.1f} MB")
 
-# ---- 3. App 圖示（從標題圖裁出臉）----
-title = Image.open(os.path.join(GAME, "assets", "title.jpg")).convert("RGB")
-face = title.crop((150, 0, 470, 320))
+# ---- 3. App 圖示（啞姑看板娘，素材/icon.jpg 四周各裁掉約 12%）----
+face = Image.open(os.path.join(ROOT, "素材", "icon.jpg")).convert("RGB")
+w, h = face.size
+face = face.crop((round(w * .146), round(h * .107), round(w * .967), round(h * .928)))
 for name, size in (("icon-512.png", 512), ("icon-192.png", 192), ("apple-touch-icon.png", 180)):
     face.resize((size, size), Image.LANCZOS).save(os.path.join(DIST, name), "PNG", optimize=True)
 
