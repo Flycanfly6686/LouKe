@@ -59,6 +59,22 @@ face = face.crop((round(w * .146), round(h * .107), round(w * .967), round(h * .
 for name, size in (("icon-512.png", 512), ("icon-192.png", 192), ("apple-touch-icon.png", 180)):
     face.resize((size, size), Image.LANCZOS).save(os.path.join(DIST, name), "PNG", optimize=True)
 
+# ---- 3b. 分享預覽圖（LINE／FB 貼連結時顯示）：左「樓客」毛筆字、右啞姑 ----
+from PIL import ImageFilter, ImageDraw
+OG_W, OG_H = 1200, 630
+og = face.resize((OG_W, OG_W), Image.LANCZOS).crop((0, 300, OG_W, 300 + OG_H)).filter(ImageFilter.GaussianBlur(28))
+og = Image.blend(Image.new("RGB", og.size, (20, 30, 42)), og, .2)
+girl = face.resize((OG_H, OG_H), Image.LANCZOS)
+fade = Image.new("L", girl.size, 255); fd = ImageDraw.Draw(fade)
+for x in range(180):
+    fd.line((x, 0, x, OG_H), fill=int(255 * x / 180))
+og.paste(girl, (OG_W - OG_H, 0), fade)
+title_img = Image.open(os.path.join(GAME, "assets", "title.jpg")).convert("L")
+ink = title_img.crop((895, 95, 1145, 575)).point(lambda v: 255 if v > 150 else int((v - 60) * 2.8) if v > 60 else 0)
+ink = ink.resize((int(ink.width * 500 / ink.height), 500), Image.LANCZOS)
+og.paste(Image.new("RGB", ink.size, (240, 238, 226)), (190, 65), ink)
+og.save(os.path.join(DIST, "og.jpg"), "JPEG", quality=86, optimize=True, progressive=True)
+
 # ---- 4. 追加檔案 ----
 shutil.copy(os.path.join(HERE, "mobile.css"), os.path.join(DIST, "mobile.css"))
 # mobile.js 的下載畫面要知道全部圖片和大小（已經壓縮過的大小）
@@ -85,6 +101,8 @@ with open(os.path.join(DIST, "manifest.webmanifest"), "w", encoding="utf8") as f
     json.dump(manifest, fp, ensure_ascii=False, indent=2)
 
 # ---- 5. index.html ----
+SITE = "https://flycanfly6686.github.io/LouKe_mobile/"
+OG_DESC = "五代亂世，邊鎮渡口的歸雁樓。夜裡來叩門的客人，有些已經不是人了。中式心理恐怖 × 客棧經營，十二夜，多結局。"
 ip = os.path.join(DIST, "index.html")
 html = open(ip, encoding="utf8").read()
 def rep(a, b):
@@ -99,7 +117,17 @@ rep('<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="apple-mobile-web-app-title" content="樓客">\n'
     '<meta name="theme-color" content="#000000">\n'
     '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
-    '<link rel="manifest" href="manifest.webmanifest">')
+    '<link rel="manifest" href="manifest.webmanifest">\n'
+    # 分享預覽：沒設的話 LINE 會自己抓頁面上的圖和按鈕文字
+    f'<meta name="description" content="{OG_DESC}">\n'
+    '<meta property="og:type" content="website">\n'
+    '<meta property="og:title" content="樓客">\n'
+    f'<meta property="og:description" content="{OG_DESC}">\n'
+    f'<meta property="og:url" content="{SITE}">\n'
+    f'<meta property="og:image" content="{SITE}og.jpg">\n'
+    f'<meta property="og:image:width" content="{OG_W}">\n'
+    f'<meta property="og:image:height" content="{OG_H}">\n'
+    '<meta name="twitter:card" content="summary_large_image">')
 rep('<title>樓客 測試版</title>', '<title>樓客</title>')
 rep('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="mobile.css">')
 rep('<script src="assets/data.js"></script>', '<script src="mobile.js"></script>\n<script src="assets/data.js"></script>')

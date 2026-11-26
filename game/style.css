@@ -38,6 +38,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 /* 標題字畫在背景圖右側（約 70%–86%、上 15%–76%），按鈕排成一列放在標題正下方 */
 #title-screen { display: flex; flex-wrap: wrap; flex-direction: row; align-content: flex-end; justify-content: flex-end; padding: 0 9% 2.2% 0; gap: .5em 1em; box-sizing: border-box; }
 #title-screen button.big { font-size: 1.15em; padding: .4em 1.3em; }
+#copyright { position: absolute; left: 1.4em; bottom: 1em; font-size: .7em; letter-spacing: .1em; color: rgba(230, 239, 233, .32); pointer-events: none; }
 #title-screen .hint { flex-basis: 100%; text-align: right; font-size: .8em; color: var(--teal-dim); margin: 0; }
 
 /* 旁白 */
@@ -112,6 +113,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #credits-roll h3 { margin: 3.4em 0 .7em; font-size: 1.15em; font-weight: normal; letter-spacing: .3em; color: var(--teal-dim); }
 #credits-roll .th { margin: 0; font-size: 1.15em; line-height: 1.9; }
 #credits-roll .note { margin: .4em 0 0; font-size: .9em; color: rgba(230, 239, 233, .5); }
+#credits-roll .legal { margin: 2.6em 0 0; font-size: .8em; line-height: 2; letter-spacing: .1em; color: rgba(230, 239, 233, .5); }
 #credits-roll .bye { margin: 6em 0 0; font-size: 1.3em; letter-spacing: .4em; padding-left: .4em; }
 #credits-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.7em; letter-spacing: .3em; padding-left: .3em;
   color: #f3ead8; text-shadow: 0 0 .7em rgba(255, 196, 120, .5); opacity: 0; transition: opacity 2.6s; pointer-events: none; }

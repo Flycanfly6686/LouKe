@@ -3841,7 +3841,8 @@
       + `<h3>${C.castLabel}</h3>` + C.cast.map(([r, n]) => `<div class="cr c"><span class="r">${r}</span><span class="n">${n || ""}</span></div>`).join("")
       + `<h4>${C.townLabel}</h4><p class="th">${C.town.join("<br>")}</p>`
       + `<h3>${C.thanks.label}</h3><p class="th">${C.thanks.names.join("<br>")}</p><p class="note">${C.thanks.note}</p>`
-      + `<p class="bye">${C.bye}</p>`;
+      + `<p class="bye">${C.bye}</p>`
+      + `<p class="legal">${C.legal.join("<br>")}</p>`;
     end.textContent = C.last; end.classList.remove("on");
     hint.textContent = C.hint;
     box.classList.remove("hidden");
