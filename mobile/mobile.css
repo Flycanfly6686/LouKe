@@ -62,3 +62,15 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   #rotate-hint small { font-size: 14px; color: #4d9c8b; letter-spacing: .1em; }
 }
 @keyframes rotateHint { 0%, 25% { transform: rotate(0); } 55%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* 下載畫面：全部圖片下載完才能玩（mobile.js） */
+#dl-gate { position: fixed; inset: 0; z-index: 900; background: #000; color: #8fe8d2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  font-family: inherit; letter-spacing: .1em; transition: opacity .5s; padding: 0 16px; text-align: center; }
+#dl-gate.done { opacity: 0; pointer-events: none; }
+#dl-gate .dl-title { font-size: 44px; letter-spacing: .4em; color: #e6f7f2; text-shadow: 0 0 18px rgba(80, 200, 180, .5); }
+#dl-gate .dl-bar { width: min(70vw, 460px); height: 6px; background: rgba(80, 140, 130, .25); border: 1px solid rgba(80, 140, 130, .5); }
+#dl-gate .dl-fill { width: 0; height: 100%; background: #8fe8d2; box-shadow: 0 0 10px #8fe8d2; transition: width .2s; }
+#dl-gate .dl-text { font-size: 15px; }
+#dl-gate .dl-note { font-size: 12px; color: #4d9c8b; }
+#dl-gate .dl-retry { margin-top: 6px; padding: 8px 22px; background: transparent; color: #8fe8d2; border: 1px solid #8fe8d2; font: inherit; letter-spacing: .2em; }
+#dl-gate .dl-retry[hidden] { display: none; }

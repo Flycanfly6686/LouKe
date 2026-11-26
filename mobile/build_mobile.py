@@ -21,7 +21,7 @@ DIST = os.path.join(HERE, "dist")
 
 # ---- 1. 複製 ----
 if os.path.exists(DIST):
-    shutil.rmtree(DIST)
+    shutil.rmtree(DIST, onerror=lambda f, x, e: (os.chmod(x, 0o666), f(x)))   # .git 物件檔是唯讀
 shutil.copytree(GAME, DIST, ignore=shutil.ignore_patterns("_debug"))
 
 # ---- 2. 圖片重新壓縮（變大就保留原檔）----
@@ -60,7 +60,18 @@ for name, size in (("icon-512.png", 512), ("icon-192.png", 192), ("apple-touch-i
 
 # ---- 4. 追加檔案 ----
 shutil.copy(os.path.join(HERE, "mobile.css"), os.path.join(DIST, "mobile.css"))
-shutil.copy(os.path.join(HERE, "mobile.js"), os.path.join(DIST, "mobile.js"))
+# mobile.js 的下載畫面要知道全部圖片和大小（已經壓縮過的大小）
+all_imgs = []
+for dp, _, fs in os.walk(os.path.join(DIST, "assets")):
+    for f in sorted(fs):
+        if f.lower().endswith((".jpg", ".jpeg", ".png", ".mp3")):
+            p = os.path.join(dp, f)
+            data = open(p, "rb").read()
+            # [路徑, 位元組, 內容雜湊]：雜湊沒變的圖，發佈新版時玩家不用重新下載
+            all_imgs.append([os.path.relpath(p, DIST).replace("\\", "/"), len(data), hashlib.sha1(data).hexdigest()[:10]])
+mjs = open(os.path.join(HERE, "mobile.js"), encoding="utf8").read()
+assert mjs.count("__ALL_FILES__") == 1, "mobile.js 找不到 __ALL_FILES__"
+open(os.path.join(DIST, "mobile.js"), "w", encoding="utf8").write(mjs.replace("__ALL_FILES__", json.dumps(all_imgs, ensure_ascii=False)))
 
 manifest = {
     "name": "樓客", "short_name": "樓客", "lang": "zh-Hant",
@@ -93,6 +104,14 @@ rep('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="st
 rep('<script src="assets/data.js"></script>', '<script src="mobile.js"></script>\n<script src="assets/data.js"></script>')
 open(ip, "w", encoding="utf8").write(html)
 
+# ---- 5b. game.js：預載交給 mobile.js（手機一次抓兩百多張圖會卡住）----
+gp = os.path.join(DIST, "game.js")
+js = open(gp, encoding="utf8").read()
+PRELOAD = 'preload.forEach(f => { const im = new Image(); im.src = "assets/" + f; });'
+assert js.count(PRELOAD) == 1, "game.js 找不到預載那一行：" + PRELOAD
+js = js.replace(PRELOAD, "window.LOUKE_PRELOAD(preload);   // 手機版：分批慢慢抓（mobile.js）", 1)
+open(gp, "w", encoding="utf8").write(js)
+
 # ---- 6. sw.js：列出全部檔案，版本號＝內容雜湊 ----
 files, h = [], hashlib.sha1()
 for dp, _, fs in os.walk(DIST):
@@ -104,8 +123,12 @@ for dp, _, fs in os.walk(DIST):
         h.update(rel.encode()); h.update(open(os.path.join(dp, f), "rb").read())
 files.sort(key=lambda r: (r != "index.html", not r.endswith((".js", ".css")), r))   # 程式先抓，圖片後抓
 files.insert(0, "./")
+# sw 安裝時只抓程式和 App 圖示；assets 的圖片由 mobile.js 的下載畫面抓進圖片快取（louke-img）
+img_map = {p: hsh for p, _, hsh in all_imgs}
+core = [r for r in files if r not in img_map]
 sw = open(os.path.join(HERE, "sw.template.js"), encoding="utf8").read()
-sw = sw.replace("__VERSION__", h.hexdigest()[:10]).replace("__FILES__", json.dumps(files, ensure_ascii=False))
+sw = (sw.replace("__VERSION__", h.hexdigest()[:10]).replace("__FILES__", json.dumps(core, ensure_ascii=False))
+        .replace("__IMG__", json.dumps(img_map, ensure_ascii=False)))
 open(os.path.join(DIST, "sw.js"), "w", encoding="utf8").write(sw)
 
 total = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(DIST) for f in fs)

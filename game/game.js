@@ -1046,6 +1046,27 @@
   // ======================================================
   //  天明：收房錢、開銷、壞結局檢查
   // ======================================================
+  // 每天早上的去留結算：跟上一次結算比，誰離開、誰死了、誰住進來
+  async function rosterDigest() {
+    const D = S.digest, prev = G.rosterSnap || {}, now = {};
+    const IN = ["in", "locked"], END = ["dead", "murdered"];
+    const left = [], died = [], came = [];
+    Object.values(G.people).forEach(p => {
+      now[p.id] = p.status;
+      const was = prev[p.id] || "out";
+      if (p.status === "gone" && was !== "gone") left.push(name(p) + (p.endWhy ? `（${p.endWhy}）` : ""));
+      else if (END.includes(p.status) && !END.includes(was)) died.push(name(p) + `（${p.endWhy || D.murdered}）`);
+      else if (IN.includes(p.status) && !IN.includes(was)) came.push(name(p) + (was === "gone" ? D.back : ""));
+    });
+    G.rosterSnap = now;
+    if (!left.length && !died.length && !came.length) return;
+    const rows = [D.title.replace("{d}", S.dates[G.night - 1])];
+    if (left.length) rows.push(D.left + left.join("\n　　　"));
+    if (died.length) rows.push(D.died + died.join("\n　　　"));
+    if (came.length) rows.push(D.came + came.join("、"));
+    rows.push(D.count.replace("{n}", inside().length + 1));
+    await narrate([rows.join("\n")]);
+  }
   async function morning() {
     await fadeTo(async () => setScene("loc_kitchen.jpg"));
     const lines = ["雞鳴。\n灶房的火生起來了，天亮了。"];
@@ -1064,6 +1085,7 @@
       G.murdered = null; G.letterMissed = false; G.crowdAngry = true;
     }
     if (G.tailReport) { lines.push(G.tailReport); G.tailReport = null; }
+    if (G.plot && !plotLive()) { lines.push(fillPlot(S.plot.off)); G.plot = null; }
     const C = S.crowd;
     if (G.quarrel && G.quarrel.night < G.night + 1) {
       const x = P(pick([G.quarrel.a, G.quarrel.b]));
@@ -1202,6 +1224,7 @@
 
     await narrate(lines);
     if (await staffStay()) return;
+    await rosterDigest();
     if (await mindCheck()) return;
     if (G.wrongKills >= 2) return ending("jailed");
     if (G.coins < 0) return ending("seized");
@@ -1505,7 +1528,8 @@
   // {r}＝被點名的睡處、{n}＝兇手、{b}＝被問起的人
   const fillPlot = (t, extra = {}) => t.replace(/\{r\}/g, G.plot ? bedName(G.plot.room) : "").replace(/\{n\}/g, extra.n ?? (G.plot ? nm(G.plot.culprit) : "")).replace(/\{b\}/g, extra.b ?? "");
   // 還沒搜過的密函候選地點
-  const letterLeft = () => G.plot && !G.plot.found ? G.plot.candidates.filter(l => !G.plot.searched.includes(l)) : [];
+  const plotLive = () => !!G.plot && !!P(G.plot.culprit) && ["in", "locked"].includes(P(G.plot.culprit).status);
+  const letterLeft = () => plotLive() && !G.plot.found ? G.plot.candidates.filter(l => !G.plot.searched.includes(l)) : [];
   const locNames = ls => ls.map(l => S.locations[l].name).join("、");
   const roomOf = p => p.room || "dorm";
   function plotRemind() {
@@ -2892,7 +2916,9 @@
 
   function shopHtml(where, mult = 1) {
     const F = S.food, fp = Math.ceil(foodPrice() * mult);
-    const food = `<div class="item"><span class="nm">${F.buyLabel}</span><span class="ds">${F.buyDesc}${G.famine ? "（糧價翻倍）" : ""}</span><span class="qty">有 ${G.food || 0}</span>
+    const heads = inside().length + 1, need = heads * F.eat, lack = need - (G.food || 0);   // 跟晚飯扣糧的算法一樣
+    const needTx = F.need.replace("{n}", heads).replace("{d}", need) + (lack > 0 ? F.needShort.replace("{c}", G.food || 0).replace("{l}", lack) : F.needOk.replace("{c}", G.food || 0));
+    const food = `<div class="item"><span class="nm">${F.buyLabel}</span><span class="ds">${F.buyDesc}${G.famine ? "（糧價翻倍）" : ""}<br><span class="need${lack > 0 ? " short" : ""}">${needTx}</span></span><span class="qty">有 ${G.food || 0}</span>
        <button data-food="1" ${G.coins < fp ? "disabled" : ""}>${F.buy1}・${fp} 文</button><button data-food="5" ${G.coins < fp * 5 ? "disabled" : ""}>${F.buy5}・${fp * 5} 文</button></div>`;
     return `<div class="money">銅錢 ${G.coins} 文</div><div class="shop">${food}${Object.entries(S.items).filter(([, it]) => (it.where || "market") === where).map(([k, it]) => {
       const pr = Math.ceil(priceOf(k) * mult);
@@ -3903,6 +3929,7 @@
     $("title-screen").classList.add("hidden");
     G = d.G;
     G.done = new Set(G.done || []);
+    if (!G.rosterSnap) { G.rosterSnap = {}; Object.values(G.people).forEach(p => { G.rosterSnap[p.id] = p.status; }); }   // 舊存檔：從讀檔這刻開始比
     G.refusedLast = [];
     Object.values(G.people).forEach(p => {
       p.asked = new Set(p.asked || []);
@@ -3932,7 +3959,7 @@
     await startNight();
   }
 
-  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight(), endDay: f => endDay(f) };
+  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight(), endDay: f => endDay(f), openShop: (w, m) => openShop(w, m) };
 
   setScene("title.jpg");
   $("btn-load").disabled = !hasAnySave();
