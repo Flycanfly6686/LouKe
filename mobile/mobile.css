@@ -48,6 +48,8 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   #figures .fig .tag { font-size: .85em; }
   #coach { max-width: 26em; font-size: .95em; }
   #coach button { padding: .45em .9em; }
+  /* 看雙手：頂端列在手機是兩行，台詞和按鈕往下移，不要壓到錢、糧那一行 */
+  #stage.hands-view #dialog { top: 17%; }
 }
 
 #topbar .br { display: none; }

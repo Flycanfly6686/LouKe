@@ -3959,7 +3959,7 @@
     await startNight();
   }
 
-  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight(), endDay: f => endDay(f), openShop: (w, m) => openShop(w, m) };
+  window.__debug = { get G() { return G; }, questLostCheck: () => questLostCheck(), truthLayer2: () => truthLayer2(), ending, loadGame, showTitle, crowdEvent: () => crowdEvent(), showLocation: () => showLocation(), finalNight: () => finalNight(), endDay: f => endDay(f), openShop: (w, m) => openShop(w, m), showHands: id => showHands(G.people[id]) };
 
   setScene("title.jpg");
   $("btn-load").disabled = !hasAnySave();
