@@ -62,6 +62,28 @@ def extract_hands(sheet, n=len(LABELS), white=225, open_px=9):
     return hands
 
 
+LONG = 1.3          # 手指過長：整隻手至少是正常手的幾倍高
+FINGER_PART = 0.42  # 手的上面這一段當成手指
+
+
+LONG_MAX = 1.4      # 太長的也縮回來：第 4 隻太長，整套手會被縮小才放得進畫面
+
+
+def stretch_fingers(hand, target_h):
+    """調整手的上段（手指）長度，讓整隻手是 target_h 高；手掌和袖口不變。
+    介於 target_h 和 target_h／LONG×LONG_MAX 之間就不動。"""
+    if target_h <= hand.height <= target_h / LONG * LONG_MAX:
+        return hand
+    if hand.height > target_h:
+        target_h = target_h / LONG * LONG_MAX
+    cut = int(hand.height * FINGER_PART)
+    top, bottom = hand.crop((0, 0, hand.width, cut)), hand.crop((0, cut, hand.width, hand.height))
+    top = top.resize((hand.width, cut + int(target_h - hand.height)), Image.LANCZOS)
+    out = Image.new("RGBA", (hand.width, top.height + bottom.height), (0, 0, 0, 0))
+    out.paste(top, (0, 0)); out.paste(bottom, (0, top.height))
+    return out
+
+
 def make_pair(hand, thumb="L", gap=90, scale=1.0):
     """把單手與它的鏡像組成雙手，兩手底部對齊畫面下緣。
     thumb：素材表上這隻手的拇指在哪一邊（"L" 或 "R"）。"""
@@ -115,8 +137,12 @@ def main():
             cfg = json.load(f)
     hands = extract_hands(sheet, white=cfg.get("white", 225))
     thumb_sides = cfg.get("thumb", ["L"] * len(hands))
-    # 所有手用同一個縮放比例，保留「手指過長」等相對大小差異
-    scale = (CANVAS[1] * 0.80) / max(h.height for h in hands)  # 特寫尺寸；留邊給魚眼變形，避免指尖被切掉
+    # 「手指過長」（第 4 隻）AI 常畫得跟正常手差不多：整隻手不到正常手的 LONG 倍高，就把上半段（手指）拉長補足
+    hands[3] = stretch_fingers(hands[3], hands[5].height * cfg.get("long", LONG))
+    # 所有手用同一個縮放比例，保留「手指過長」等相對大小差異；
+    # 比例以其他五隻決定，第 4 隻只要不超出畫面就好（不讓牠把其他手縮得太小）
+    others = max(h.height for i, h in enumerate(hands) if i != 3)
+    scale = min(CANVAS[1] * 0.80 / others, CANVAS[1] * 0.95 / hands[3].height)
     bg = closeup_bg(char)
     thumbs = []
     for i, (hand, label, side) in enumerate(zip(hands, LABELS, thumb_sides), 1):
