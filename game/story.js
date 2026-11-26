@@ -2938,6 +2938,7 @@ window.STORY = {
     thanks: { label: "特別感謝", names: ["子頡寶貝", "昱廷是蓋"], note: "協助測試" },
     bye: "感謝遊玩",
     last: "歸雁樓，還會再次點燈。",
-    hint: "點一下加速", slow: "點一下恢復", back: "點一下返回"
+    hint: "點一下加速", slow: "點一下恢復", back: "點一下繼續",
+    next: "點一下繼續"
   };
 })();

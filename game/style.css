@@ -93,6 +93,12 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #result-cg p { margin: 0; font-size: 1.3em; line-height: 1.9; color: #f3ead8; white-space: pre-line; text-shadow: 0 0 .4em #000; }
 #result-cg small { display: block; margin-top: .5em; color: rgba(243,234,216,.45); font-size: .8em; }
 .result-inner { width: 86%; text-align: center; }
+/* 結局卡：只看標題和結局文字，點一下播謝幕 */
+#result-next { display: none; }
+#result.card { cursor: pointer; }
+#result.card #result-rows, #result.card button { display: none; }
+#result.card #result-next { display: block; margin-top: 1.6em; color: rgba(230, 239, 233, .45); font-size: .85em; letter-spacing: .2em; animation: nextBlink 2.4s ease-in-out infinite; }
+@keyframes nextBlink { 50% { opacity: .35; } }
 /* 片尾字幕 */
 #credits { background: #000; overflow: hidden; cursor: pointer; z-index: 50; }
 #credits-bg { position: absolute; inset: -24px; background-size: cover; background-position: center; filter: blur(7px) brightness(.3); }

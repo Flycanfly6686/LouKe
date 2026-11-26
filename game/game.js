@@ -3783,15 +3783,27 @@
       ${epis.length ? `<div class="epilogue">${epis.map(e => `<p>${e.text}</p>`).join("")}</div>` : ""}
       <h3 class="sub">真　相　簿</h3>
       <div class="truth">${cards}</div>`;
-    $("result").classList.remove("hidden");
-    if (loverArt && S.loverCG[G.lover]) loverCG(S.loverCG[G.lover]);
-    else { SFX.setUnease(0); SFX.setAmbience("town:" + (S.endingMusic[key] || "endPunish") + ":day"); }   // 每個結局有自己的配樂
+    // 先只露出結局卡，點一下播謝幕，謝幕完才展開結算和真相簿
+    const box = $("result");
+    let nx = $("result-next");
+    if (!nx) { nx = document.createElement("small"); nx.id = "result-next"; $("result-desc").after(nx); }
+    nx.textContent = S.credits.next;
+    box.classList.add("card");
+    box.classList.remove("hidden");
+    const onCard = () => {
+      if (box.classList.contains("cg")) return;
+      box.removeEventListener("click", onCard);
+      credits(() => box.classList.remove("card"));
+    };
+    const armCard = () => setTimeout(() => box.addEventListener("click", onCard), 700);   // 晚一點才接點擊，免得上一個畫面的點擊直接跳過
+    if (loverArt && S.loverCG[G.lover]) loverCG(S.loverCG[G.lover], armCard);
+    else { SFX.setUnease(0); SFX.setAmbience("town:" + (S.endingMusic[key] || "endPunish") + ":day"); armCard(); }   // 每個結局有自己的配樂
     codexMark("endings", key);
     got.forEach(t => codexMark("titles", t.name));
   }
 
   // 戀人結局 CG：圖先單獨全螢幕、配幾段文字和輕鬆的曲子，最後結算畫面才淡入
-  function loverCG(lines) {
+  function loverCG(lines, done) {
     const box = $("result");
     SFX.setUnease(0); SFX.setAmbience("town:love:day");
     box.classList.add("cg");
@@ -3804,6 +3816,7 @@
         box.removeEventListener("click", step);
         cap.classList.remove("on");
         box.classList.remove("cg");
+        done && done();
         return;
       }
       cap.classList.remove("on");
@@ -3818,9 +3831,7 @@
   }
 
   // 片尾字幕：結局圖模糊壓暗當背景，字幕由下往上捲，最後停在一句話
-  const creditsSeen = () => { try { return localStorage.getItem("louke_credits") === "seen"; } catch (e) { return true; } };
   function credits(done) {
-    try { localStorage.setItem("louke_credits", "seen"); } catch (e) {}
     const C = S.credits, box = $("credits"), roll = $("credits-roll"), end = $("credits-end"), hint = $("credits-hint");
     $("credits-bg").style.backgroundImage = $("result").style.backgroundImage || "";
     roll.innerHTML = `<h1>${C.title}</h1>`
@@ -4024,10 +4035,9 @@
   $("btn-settings").addEventListener("click", openSettings);
   $("btn-title-settings").addEventListener("click", openSettings);
   $("btn-codex").addEventListener("click", () => openCodex());
-  // 第一次結局：按重新開始或回主畫面前先播一次謝幕；之後按「謝幕」重看
-  $("btn-again").addEventListener("click", () => creditsSeen() ? begin() : credits(() => begin()));
+  $("btn-again").addEventListener("click", () => begin());
   $("btn-again").insertAdjacentHTML("afterend", ' <button id="btn-result-title" class="big">回到主畫面</button>');
-  $("btn-result-title").addEventListener("click", () => creditsSeen() ? showTitle() : credits(showTitle));
+  $("btn-result-title").addEventListener("click", showTitle);
   $("btn-credits").addEventListener("click", () => credits());
   $("btn-notice").addEventListener("click", () => G && G.tells && openDoc(noticeHtml()));
   $("btn-items").addEventListener("click", () => G && openItems());
