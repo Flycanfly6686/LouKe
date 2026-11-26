@@ -3,6 +3,9 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
+  const VERSION = "v0.9.6";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const COPYRIGHT = "© 2026 FLY";
+  $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");
   // session：回到主畫面或讀檔時加一，舊流程裡還在等待的計時器就不會再繼續執行
   let session = 0;
@@ -2692,6 +2695,7 @@
         <label class="toggle"><input type="checkbox" data-coach ${coachOn() ? "checked" : ""}><span>新手提示</span><small>第一次叩門、第一次白天時，指出每個按鈕的用途（重新打開會從頭再提示一次）</small></label>
         <label class="toggle"><input type="checkbox" data-hint ${mapHints() ? "checked" : ""}><span>地圖提示</span><small>在地圖上標出預告目標、可推進的託付、有人在談事情的地點（密函的可能位置一定會顯示）</small></label>
         ${inGame ? `<button data-act="title" class="danger">回到主畫面</button>` : ""}
+        <p class="ver">樓客 ${VERSION}　${COPYRIGHT}</p>
       </div>`, b => {
       b.querySelectorAll("input[data-vol]").forEach(r => r.addEventListener("input", () => {
         SFX.init();
