@@ -69,7 +69,8 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 /* 文件 */
 #doc-modal { background: rgba(0, 0, 0, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em; }
 .paper { position: relative; background: url(assets/paper.jpg) center / cover, #d6c7a2; color: var(--paper-ink); box-shadow: 0 0 3em #000, inset 0 0 3em rgba(80, 50, 20, .45); writing-mode: vertical-rl; padding: 1.6em 2em; height: 78%; max-width: 92%; font-size: 1.3em; line-height: 2; letter-spacing: .12em; overflow: hidden; }
-.paper h2 { font-size: 1.7em; margin: 0 0 0 .6em; letter-spacing: .4em; }
+.paper h2 { font-size: 1.7em; margin: 0 0 0 .6em; letter-spacing: .4em; white-space: nowrap; }
+.paper:has(> .seal) { padding-left: 5em; }      /* 左下角留給官印，不壓到最後幾行 */
 .paper p { margin: 0 .25em; }
 .paper .label { color: #6a4a2c; }
 .paper .rule { color: #5a1a12; }

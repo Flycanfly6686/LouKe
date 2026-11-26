@@ -253,8 +253,19 @@
   function openDoc(html) {
     $("doc").innerHTML = html;
     $("doc-modal").classList.remove("hidden");
+    fitDoc();
     return new Promise(res => { docClose = res; });
   }
+  // 直書的紙放不下時（手機字比較大），一點一點縮字直到整張放得下
+  function fitDoc() {
+    const d = $("doc");
+    d.style.fontSize = "";
+    let f = parseFloat(getComputedStyle(d).fontSize);
+    for (let i = 0; i < 24 && (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1); i++) {
+      f *= 0.95; d.style.fontSize = f + "px";
+    }
+  }
+  window.addEventListener("resize", () => { if (!$("doc-modal").classList.contains("hidden")) fitDoc(); });
   $("btn-doc-close").addEventListener("click", () => {
     $("doc-modal").classList.add("hidden");
     if (docClose) { const f = docClose; docClose = null; f(); }
