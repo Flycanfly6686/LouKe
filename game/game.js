@@ -22,9 +22,11 @@
   Object.keys(A.locations).forEach(l => preload.push(`loc_${l}.jpg`));
   Object.entries(A.chars).forEach(([id, c]) => {
     preload.push(`fig_${id}.png`, `fig_${id}_fake.png`);
-    if (c.eyes) preload.push(`street_${id}_real.jpg`, `street_${id}_fake.jpg`, `event_${id}.jpg`);
+    if (c.eyes) preload.push(`street_${id}_real.jpg`, `event_${id}.jpg`);   // 門口不分真假都用真人圖
   });
-  [...new Set(Object.values(A.chars).map(c => c.hands).filter(Boolean))].forEach(h => { for (let k = 1; k <= 6; k++) preload.push(`hands_${h}_${k}.jpg`); });
+  // 手部圖：2–6 號是破綻和正常手；1 號（多一節指節，已拿掉）只有天生痕跡用到的才載入
+  [...new Set(Object.values(A.chars).map(c => c.hands).filter(Boolean))].forEach(h => { for (let k = 2; k <= 6; k++) preload.push(`hands_${h}_${k}.jpg`); });
+  Object.entries(S.handTalk.marks).forEach(([id, m]) => { if (m.img === 1 && A.chars[id]) preload.push(`hands_${A.chars[id].hands}_1.jpg`); });
   preload.forEach(f => { const im = new Image(); im.src = "assets/" + f; });
   // 換場景時順便換背景聲：街上、後院、柴房有雨聲；其他室內白天放戲曲；深夜、噩夢只剩底噪
   const OUTDOOR = /^(street_|hands_|loc_yard|loc_woodshed|town_)/;
@@ -848,7 +850,7 @@
     G.passerSeq = (G.passerSeq || 0) + 1;
     const id = `passer${G.passerSeq}`;
     const nm0 = pick(X.surnames) + pick(X.given[sex]);
-    const [from, seal] = pick(X.from), [face, faceBad] = pick(X.faces[sex]), purpose = pick(X.purposes[sex]);
+    const [from, seal] = pick(X.from), [face, faceBad] = pick(look.faces), purpose = pick(X.purposes[sex]);
     const fill = t => t.replace(/\{f\}/g, from.replace("　", "")).replace(/\{p\}/g, purpose.split("　")[0]);
     const def = {
       id, kind: "passer", sex, art: look.art, name: X.tag + X.seq[(G.passerSeq - 1) % X.seq.length], room: "dorm", prefs: ["hall"],
@@ -4013,6 +4015,7 @@
     if (!G.lex) initLex();
     if (!G.lovers) G.lovers = G.lover ? [G.lover] : [];
     G.items = { ...E.startItems, ...G.items };
+    if (G.tells && G.tells.hand && !S.tells.hand.some(h => h.id === G.tells.hand.id)) G.tells.hand = pick(S.tells.hand);   // 舊存檔：已拿掉的手部破綻換一個
     G.truth = G.truth || { pts: [], layer: 1, relics: {}, told: {} };   // 舊存檔沒有主線進度
     clearPassers(); Object.values(G.passerDefs || {}).forEach(registerPasser);            // 舊存檔沒有的道具補上 0
     if (d.kind === "night") return startNight();

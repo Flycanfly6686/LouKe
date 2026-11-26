@@ -845,3 +845,62 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 中文：普通旅人女子的手部設定表，手背朝上，拇指在左，細長但因勞動而粗糙的手指，指節乾裂，手腕是褪色的藍布袖口，2 排 3 隻，白底墨線插畫，1–6 同上
 ```
 > ✅ 三套都已完成並放進遊戲（男、成年女、年輕女）。女過客隨機用成年或年輕的立繪，路引上的年歲會跟著立繪走。
+
+---
+
+## 九、手部素材表重生（加強「多一節指節」和「手指過長」）
+
+> **後續（v0.9.5）**：「多一節指節」AI 很難畫得明顯，已從遊戲的破綻中拿掉，素材表第 1 隻畫什麼都可以（還是要畫 6 隻，切圖程式照位置對應）。顧老、韓九、秦嬸因此不用重生。秀娘、葉姑娘、啞姑、王嫂、兩位女過客、蘇姑娘已改用通用的手（`素材/NPC/char_generic_a/`，第 4 隻用程式把手指拉長）。
+
+v0.9.5 檢查時發現：下面 10 位的「1. 多一節指節」看起來跟正常的手差不多，秀娘、葉姑娘、啞姑的「4. 手指過長」也不明顯，玩家在遊戲裡分辨不出來。老周的「2. 六根手指」原本畫成五根，已用新圖修好。
+
+**為什麼要整張重生**：切圖程式會把 6 隻手用同一個比例放大，「手指過長」要跟同一張表上的正常手比才看得出來，所以 6 隻手要在同一張圖裡、大小一致。
+
+**產圖小提醒**
+- 背景要**純白**，不要紙紋或米色（老周的新圖是米色紙紋，要另外洗白才切得出來）。
+- 6 隻手不要互相重疊，標號文字放在手的下方、不要壓到手。
+- 可以把舊的素材表（`素材/NPC/char_<id>/char_<id>_finger.jpg`）當參考圖一起丟給 AI，膚色和袖口會比較一致。
+- 生好後存成 `素材/NPC/char_<id>/new_<id>_finger.jpg` 給我，我來洗背景、切圖、換進遊戲。
+
+### 共用模板
+
+把 `{角色描述}` 換成下表那一行。
+
+**英文**
+```
+character sheet of six hands of {角色描述}, back of the hand view, fingers pointing up, thumb on the left, all six hands drawn at exactly the same scale and size, arranged in 2 rows of 3 with clear space between them, a small number label under each hand, pure white background, no paper texture, ink illustration with bold outlines:
+1. one extra joint on every finger: each finger has four segments instead of three, with an obvious bulging knuckle ring at the extra joint, fingers bend at a wrong extra angle, clearly visible at a glance
+2. exactly six fingers: one thumb plus five fingers, all clearly separated and countable
+3. blackened rotten fingernails, two nails torn off showing raw flesh
+4. abnormally long thin fingers: each finger almost twice normal length, the middle finger longer than the back of the hand, spider-like, while the palm stays normal size
+5. stitched seams between the fingers: dark crude cross stitches along the webbing between every finger
+6. a completely normal hand: normal proportions, five fingers, three segments per finger
+```
+
+**中文**
+```
+{角色描述}的手部設定表，手背朝上，手指朝上，拇指在左，六隻手的大小和比例完全一致，排成 2 排、每排 3 隻、彼此留空隙，每隻手下方有小小的編號，純白背景，不要紙紋，粗輪廓墨線插畫：
+1. 每根手指多一節：每根手指有四節而不是三節，多出來的關節有明顯鼓起的指節，手指在多出的地方彎出奇怪的角度，一眼就看得出來
+2. 剛好六根手指：一根拇指加五根手指，每根分開、數得清楚
+3. 指甲發黑腐爛，其中兩片指甲剝落、露出血肉
+4. 手指異常細長：每根手指幾乎是正常的兩倍長，中指比手背還長，像蜘蛛腳，手掌維持正常大小
+5. 指縫間有縫線：每個指縫都有粗糙的深色交叉縫線
+6. 完全正常的手：比例正常，五根手指，每根三節
+```
+
+### 各角色的 {角色描述}
+
+| 角色 | 要加強 | 英文 | 中文 |
+|---|---|---|---|
+| 秀娘 `mother` | 1、4 | `a thin young peasant mother, sallow skin, chapped knuckles, worn brown cotton sleeve at the wrist` | 消瘦的年輕農婦，面黃的膚色，指節乾裂，手腕是磨舊的褐色棉布袖口 |
+| 葉姑娘 `ye` | 1、4 | `a young blind embroiderer, slender delicate pale fingers, tiny needle pricks on the fingertips, plain pale sleeve at the wrist` | 年輕的盲眼繡娘，纖細白皙的手指，指尖有細小的針孔，手腕是素色淺布袖口 |
+| 啞姑 `yagu` | 1、4 | `a young mute girl who draws with charcoal, slender pale fingers, charcoal smudges on the fingertips, plain grey sleeve at the wrist` | 用炭筆畫畫的年輕啞女，纖細白皙的手指，指尖沾著炭灰，手腕是樸素的灰布袖口 |
+| 王嫂 `wang` | 1 | `a hardworking village woman in her thirties, rough fingers, short nails, plain hemp sleeve at the wrist` | 三十多歲勤勞的村婦，粗糙的手指，短指甲，手腕是樸素的麻布袖口 |
+| 女過客 `passer_f` | 1 | `an ordinary traveler woman, slender but work-roughened fingers, chapped knuckles, faded blue cotton sleeve at the wrist` | 普通的旅人女子，細長但因勞動而粗糙的手指，指節乾裂，手腕是褪色的藍布袖口 |
+| 年輕女過客 `passer_fy` | 1 | `a young traveler girl, slender fingers, chapped knuckles, faded blue cotton sleeve at the wrist` | 年輕的旅人少女，細長的手指，指節乾裂，手腕是褪色的藍布袖口 |
+| 蘇姑娘 `su` | 1 | `a young female pipa musician, slender pale fingers, small calluses on the fingertips from plucking strings, dark silk sleeve at the wrist` | 年輕的琵琶樂伎，纖細白皙的手指，指尖有彈弦磨出的小繭，手腕是深色絲質袖口 |
+| 顧老 `gu` | 1 | `a very old wood carver, thin wrinkled skin, swollen knuckles, small healed knife cuts, wood dust in the creases` | 年邁的木雕匠，又薄又皺的皮膚，指節腫大，有癒合的小刀傷，皺紋裡有木屑 |
+| 韓九 `han` | 1 | `a county constable in his thirties, strong callused fingers, a healed scar across the back of the hand, black official sleeve at the wrist` | 三十多歲的縣衙捕快，有力而長繭的手指，手背有一道舊疤，手腕是黑色公服袖口 |
+| 秦嬸 `qin` | 1 | `a stout cook woman in her fifties, thick strong fingers, small burn scars and knife nicks, flour on the skin, dark sleeve at the wrist` | 五十多歲的壯實廚娘，粗壯有力的手指，有小燙疤和刀痕，皮膚沾著麵粉，手腕是深色袖口 |
+
+> 「破綻要細微」是指臉；手的破綻是玩家要「看手」才找得到的線索，所以要畫到**仔細看一定看得出來**。

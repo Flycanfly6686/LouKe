@@ -27,8 +27,8 @@ BG_DIR = os.path.join(SRC, "background")
 CHARS = {
     "zhou":   {"dir": "char_zhou",   "flip": True,  "eyes": [(668, 197), (727, 197)], "ph": "cap",     "hands": "zhou"},
     "liu":    {"dir": "char_liu",    "flip": False, "eyes": [(655, 146), (713, 146)], "ph": "wrap",    "hands": "liu"},
-    "mother": {"dir": "char_mother", "flip": False, "eyes": [(644, 150), (712, 151)], "ph": "plain_f", "hands": "mother"},
-    "su":     {"dir": "char_su",     "flip": False, "eyes": [(655, 171), (714, 171)], "ph": "pipa",  "hands": "su"},
+    "mother": {"dir": "char_mother", "flip": False, "eyes": [(644, 150), (712, 151)], "ph": "plain_f", "hands": "generic_a"},
+    "su":     {"dir": "char_su",     "flip": False, "eyes": [(655, 171), (714, 171)], "ph": "pipa",  "hands": "generic_a"},
     "doctor": {"dir": "char_doctor", "flip": False, "eyes": [(655, 150), (713, 150)], "ph": "wrap",  "hands": "doctor"},
     "shen":   {"dir": "char_shen",   "flip": False, "eyes": [(655, 183), (716, 183)], "ph": "sword", "hands": "shen"},
     "han":    {"dir": "char_han",    "flip": False, "eyes": [(352, 213), (440, 213)], "ph": "cap",   "hands": "han"},
@@ -37,23 +37,31 @@ CHARS = {
     "gu":     {"dir": "char_gu",     "flip": False, "eyes": [(688, 214), (750, 220)], "ph": "wrap",    "hands": "gu"},
     "chen":   {"dir": "char_chen",   "flip": False, "eyes": [(658, 169), (718, 169)], "ph": "plain",   "hands": "chen"},
     "he":     {"dir": "char_he",     "flip": False, "eyes": [(641, 169), (726, 169)], "ph": "stout",   "hands": "he"},
-    "ye":     {"dir": "char_ye",     "flip": False, "eyes": [(653, 175), (728, 175)], "ph": "plain_f", "hands": "ye"},
+    "ye":     {"dir": "char_ye",     "flip": False, "eyes": [(653, 175), (728, 175)], "ph": "plain_f", "hands": "generic_a"},
     "tou":    {"dir": "char_tou",    "flip": False, "eyes": [(650, 205), (730, 205)], "ph": "boy",     "hands": "tou"},
     # 夥計：不叩門，一開始就在樓裡（也做眼睛和手，噩夢與真相簿會用到）
     "afu":    {"dir": "char_afu",    "flip": False, "eyes": [(653, 180), (723, 180)], "ph": "boy",     "hands": "afu"},
     "qin":    {"dir": "char_qin",    "flip": False, "eyes": [(668, 173), (733, 173)], "ph": "stout",   "hands": "qin"},
-    "yagu":   {"dir": "char_yagu",   "flip": False, "eyes": [(653, 180), (720, 180)], "ph": "plain_f", "hands": "yagu"},
+    "yagu":   {"dir": "char_yagu",   "flip": False, "eyes": [(653, 180), (720, 180)], "ph": "plain_f", "hands": "generic_a"},
     # v0.8.5 王嫂（梁長生的女兒）：手部還沒切好時先借秀娘的手
     # collar：另外產生一張「水平翻轉的真人版」叩門圖（衣襟變成左衽＝壽衣），給畫皮王嫂用
-    "wang":   {"dir": "char_wang",   "flip": False, "eyes": [(658, 175), (717, 175)], "ph": "plain_f", "hands": "wang", "hands_fallback": "mother", "collar": True},
+    "wang":   {"dir": "char_wang",   "flip": False, "eyes": [(658, 175), (717, 175)], "ph": "plain_f", "hands": "generic_a", "hands_fallback": "mother", "collar": True},
     # v0.8.4 過客：路人臉，男女各一套，名字由遊戲隨機產生、重複使用
     # 還沒有立繪時用剪影；手部還沒切好時，先借用 hands_fallback 的手
     "passer_m": {"dir": "char_passer_m", "flip": False, "eyes": [(663, 184), (717, 184)], "ph": "plain",   "hands": "passer_m", "hands_fallback": "chen"},
-    "passer_f": {"dir": "char_passer_f", "flip": False, "eyes": [(664, 176), (716, 176)], "ph": "plain_f", "hands": "passer_f", "hands_fallback": "mother"},
-    "passer_fy": {"dir": "char_passer_fy", "flip": False, "eyes": [(659, 182), (720, 182)], "ph": "plain_f", "hands": "passer_fy", "hands_fallback": "mother"},   # 年輕的女過客
+    "passer_f": {"dir": "char_passer_f", "flip": False, "eyes": [(664, 176), (716, 176)], "ph": "plain_f", "hands": "generic_a", "hands_fallback": "mother"},
+    "passer_fy": {"dir": "char_passer_fy", "flip": False, "eyes": [(659, 182), (720, 182)], "ph": "plain_f", "hands": "generic_a", "hands_fallback": "mother"},   # 年輕的女過客
 }
 
 # 白天地圖的地點背景：檔名 → 來源（素材/background/ 的檔名；或從現有圖裁切的暫代）
+# 不屬於任何角色的通用手部套組（素材/NPC/<資料夾>/<資料夾>_finger.jpg，先跑 make_hands.py <資料夾>）
+HAND_SETS = {
+    "generic_a": "char_generic_a",   # 纖細的手：秀娘、葉姑娘、啞姑、王嫂、女過客、年輕女過客、蘇姑娘
+}
+HAND1_KEEP = {"chen"}   # story.js handTalk.marks 裡 img: 1 的角色（陳小六天生的歪指節）
+def hand_dir(set_id):
+    return CHARS[set_id]["dir"] if set_id in CHARS else HAND_SETS[set_id]
+
 LOCATIONS = {
     "hall":     {"src": "客棧_大廳.png"},
     "kitchen":  {"src": "客棧_廚房.png"},
@@ -145,15 +153,17 @@ def load_char(cid, cfg):
 
 
 def build_hands(set_id):
-    cfg = CHARS[set_id]
-    d = char_dir(cfg["dir"])
-    files = sorted(glob.glob(os.path.join(d, "hands", f"{cfg['dir']}_hands_*.png")))
+    hd = hand_dir(set_id)
+    d = char_dir(hd)
+    files = sorted(glob.glob(os.path.join(d, "hands", f"{hd}_hands_*.png")))
     if len(files) != 6:
-        raise SystemExit(f"{cfg['dir']} 的雙手素材不是 6 張，請先跑 make_hands.py {cfg['dir']}")
+        raise SystemExit(f"{hd} 的雙手素材不是 6 張，請先跑 make_hands.py {hd}")
     bg = closeup_bg(d)
     for k, hf in enumerate(files, 1):
         scene = bg.convert("RGBA")
         scene.alpha_composite(Image.open(hf).convert("RGBA"))
+        if k == 1 and set_id not in HAND1_KEEP:
+            continue   # 「多一節指節」破綻已拿掉，只有天生痕跡用到 1 號圖的角色才產生
         save_jpg(process(scene, "青"), f"hands_{set_id}_{k}.jpg")
 
 
@@ -177,8 +187,8 @@ def build_locations():
 
 
 def hands_ready(set_id):
-    d = char_dir(CHARS[set_id]["dir"])
-    return len(glob.glob(os.path.join(d, "hands", f"{CHARS[set_id]['dir']}_hands_*.png"))) == 6
+    hd = hand_dir(set_id)
+    return len(glob.glob(os.path.join(char_dir(hd), "hands", f"{hd}_hands_*.png"))) == 6
 
 
 def build_only(ids):
@@ -196,7 +206,7 @@ def build_only(ids):
         figure_png(fake, f"{cid}_fake", palette="血")
         eyes = eyes_in_scene(raw_real.width, eyes_src, cfg["flip"] and has_art, real.info["offset"], real.size)
         save_jpg(process(street_scene(bg_night, real), "青"), f"street_{cid}_real.jpg")
-        save_jpg(process(street_scene(bg_night, fake), "青"), f"street_{cid}_fake.jpg")
+        # 畫皮版門口圖不再產生：遊戲在門口不分真假都顯示真人圖
         save_jpg(process(door_scene(bg_night, fake), "血"), f"event_{cid}.jpg")
         if cfg.get("collar") and has_art:
             save_jpg(process(street_scene(bg_night, cutout(ImageOps.mirror(raw_real))), "青"), f"street_{cid}_collar.jpg")
@@ -239,7 +249,7 @@ def main(debug=False):
             eyes = eyes_in_scene(raw_real.width, eyes_src, flip, real.info["offset"], real.size)
             street_real = process(street_scene(bg_night, real), "青")
             save_jpg(street_real, f"street_{cid}_real.jpg")
-            save_jpg(process(street_scene(bg_night, fake), "青"), f"street_{cid}_fake.jpg")
+            # 畫皮版門口圖不再產生：遊戲在門口不分真假都顯示真人圖
             save_jpg(process(door_scene(bg_night, fake), "血"), f"event_{cid}.jpg")
             if cfg.get("collar") and has_art:
                 save_jpg(process(street_scene(bg_night, cutout(ImageOps.mirror(raw_real))), "青"), f"street_{cid}_collar.jpg")

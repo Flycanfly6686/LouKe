@@ -41,7 +41,7 @@ window.ASSET_DATA = {
           160.5
         ]
       ],
-      "hands": "mother"
+      "hands": "generic_a"
     },
     "su": {
       "art": true,
@@ -55,7 +55,7 @@ window.ASSET_DATA = {
           172.9
         ]
       ],
-      "hands": "su"
+      "hands": "generic_a"
     },
     "doctor": {
       "art": true,
@@ -181,7 +181,7 @@ window.ASSET_DATA = {
           177.8
         ]
       ],
-      "hands": "ye"
+      "hands": "generic_a"
     },
     "tou": {
       "art": true,
@@ -237,7 +237,7 @@ window.ASSET_DATA = {
           180.5
         ]
       ],
-      "hands": "yagu"
+      "hands": "generic_a"
     },
     "passer_m": {
       "art": true,
@@ -265,7 +265,7 @@ window.ASSET_DATA = {
           177.2
         ]
       ],
-      "hands": "passer_f"
+      "hands": "generic_a"
     },
     "wang": {
       "art": true,
@@ -279,7 +279,7 @@ window.ASSET_DATA = {
           175.3
         ]
       ],
-      "hands": "wang"
+      "hands": "generic_a"
     },
     "passer_fy": {
       "art": true,
@@ -293,7 +293,7 @@ window.ASSET_DATA = {
           183.4
         ]
       ],
-      "hands": "passer_fy"
+      "hands": "generic_a"
     }
   },
   "locations": {
