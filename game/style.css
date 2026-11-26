@@ -116,6 +116,11 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #credits-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.7em; letter-spacing: .3em; padding-left: .3em;
   color: #f3ead8; text-shadow: 0 0 .7em rgba(255, 196, 120, .5); opacity: 0; transition: opacity 2.6s; pointer-events: none; }
 #credits-end.on { opacity: 1; }
+/* 謝幕最後一格：感謝遊玩圖 */
+#credits-thanks { position: absolute; inset: 0; background: #000 url("assets/thanks.jpg") center / contain no-repeat; opacity: 0; transition: opacity 1.8s; pointer-events: none; }
+#credits-thanks.on { opacity: 1; }
+#credits.lit #credits-skip { background: rgba(0, 0, 0, .45); color: rgba(255, 255, 255, .85); }
+#credits.lit #credits-hint { color: rgba(255, 255, 255, .9); padding: .25em .8em; background: rgba(0, 0, 0, .45); }
 #credits-skip { position: absolute; right: 1.2em; top: 1em; background: transparent; border: 1px solid rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .6);
   padding: .3em .9em; font: inherit; font-size: .85em; cursor: pointer; }
 #credits-hint { position: absolute; right: 1.4em; bottom: 1em; color: rgba(255, 255, 255, .38); font-size: .8em; }

@@ -3832,7 +3832,9 @@
 
   // 片尾字幕：結局圖模糊壓暗當背景，字幕由下往上捲，最後停在一句話
   function credits(done) {
-    const C = S.credits, box = $("credits"), roll = $("credits-roll"), end = $("credits-end"), hint = $("credits-hint");
+    const C = S.credits, box = $("credits"), roll = $("credits-roll"), end = $("credits-end"), hint = $("credits-hint"), thanks = $("credits-thanks");
+    new Image().src = "assets/thanks.jpg";
+    thanks.classList.remove("on"); box.classList.remove("lit");
     $("credits-bg").style.backgroundImage = $("result").style.backgroundImage || "";
     roll.innerHTML = `<h1>${C.title}</h1>`
       + C.roles.map(([r, ns]) => `<div class="cr"><span class="r">${r}</span><span class="n">${ns.join("<br>")}</span></div>`).join("")
@@ -3845,14 +3847,20 @@
     box.classList.remove("hidden");
     SFX.setUnease(0); SFX.setAmbience("town:credits:day");
     // 每一格重新量高度：中途轉手機、縮放視窗也會捲到底
-    let y = box.clientHeight, fast = false, last = performance.now(), raf = 0, stage2 = false, closable = false, t2 = 0;
+    let y = box.clientHeight, fast = false, last = performance.now(), raf = 0, stage2 = false, stage3 = false, closable = false, t2 = 0, t2at = 0;
     const px = () => (box.clientHeight + roll.offsetHeight) / 70 * (fast ? 5 : 1);   // 正常速度約 70 秒捲完（含登場人物）
     roll.style.opacity = ""; roll.style.transform = `translateY(${y}px)`;
     const finish = () => {                                  // 字幕捲完（或按跳過）：只留最後一句
       if (stage2) return; stage2 = true;
       cancelAnimationFrame(raf); roll.style.opacity = "0";
-      end.classList.add("on"); hint.textContent = "";
-      t2 = setTimeout(() => { closable = true; hint.textContent = C.back; }, 3500);
+      end.classList.add("on"); hint.textContent = ""; t2at = performance.now();
+      t2 = setTimeout(showThanks, 4500);
+    };
+    const showThanks = () => {                              // 最後一句淡出，換感謝遊玩圖；再點一下進結算
+      if (stage3) return; stage3 = true;
+      clearTimeout(t2); end.classList.remove("on");
+      thanks.classList.add("on"); box.classList.add("lit");
+      t2 = setTimeout(() => { closable = true; hint.textContent = C.back; }, 1800);
     };
     const tick = now => {
       y -= Math.min(0.1, (now - last) / 1000) * px(); last = now;
@@ -3863,13 +3871,17 @@
     raf = requestAnimationFrame(tick);
     const close = () => {
       cancelAnimationFrame(raf); clearTimeout(t2);
-      box.classList.add("hidden");
+      box.classList.add("hidden"); box.classList.remove("lit"); thanks.classList.remove("on");
       box.removeEventListener("click", onClick); $("credits-skip").removeEventListener("click", onSkip); document.removeEventListener("keydown", onKey, true);
       if (G && G.endKey) SFX.setAmbience("town:" + (S.endingMusic[G.endKey] || "endPunish") + ":day");
       done && done();
     };
-    const onClick = () => { if (!stage2) { fast = !fast; hint.textContent = fast ? C.slow : C.hint; } else if (closable) close(); };
-    const onSkip = e => { e.stopPropagation(); if (!stage2) finish(); else close(); };
+    const onClick = () => {
+      if (!stage2) { fast = !fast; hint.textContent = fast ? C.slow : C.hint; }
+      else if (!stage3) { if (performance.now() - t2at > 1500) showThanks(); }
+      else if (closable) close();
+    };
+    const onSkip = e => { e.stopPropagation(); if (!stage2) finish(); else if (!stage3) showThanks(); else close(); };
     const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     box.addEventListener("click", onClick);
     $("credits-skip").addEventListener("click", onSkip);
