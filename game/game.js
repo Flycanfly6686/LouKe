@@ -70,6 +70,7 @@
     host.appendChild(mark);
     return new Promise(res => { waiter = () => { waiter = null; mark.remove(); res(); }; });
   }
+  const clearMarks = () => document.querySelectorAll("#dialog .next, #narration .next").forEach(m => m.remove());   // 重置畫面後，不要留下沒人在等的 ▼
   function advance() { if (typer) typer.finish(); else if (waiter) waiter(); }
   $("dialog").addEventListener("click", advance);
   $("narration").addEventListener("click", advance);
@@ -1030,7 +1031,11 @@
       lines.push("三更時分，走廊上傳來拖行的聲音。\n有扇門開了，又關上。", "之後，什麼聲音也沒有了。");
       G.sanity -= 5;
     } else if (active().length && Math.random() < 0.7) {
-      lines.push(pick(S.nightEvents).replace(/\{n\}/g, name(pick(active()))));
+      const who = pick(active());
+      let ev = pick(S.nightEvents);
+      // 啞姑不會說話：說話聲、開口回答的動靜，換成她自己的版本
+      if (S.mute && who.id === S.mute.id && /說話聲|「睡不著」/.test(ev)) ev = pick(S.mute.nightQuiet);
+      lines.push(ev.replace(/\{n\}/g, name(who)));
     } else {
       lines.push("這一夜，歸雁樓很安靜。\n只有雨聲。");
     }
@@ -1867,6 +1872,7 @@
     if (!G.out) return showLocation(text);              // 已經回到樓裡：不要把鎮上的畫面疊上來
     ensureScene(G.townAt ? townBg(G.townAt) : "town_map.jpg");
     waitingSay = 0;
+    if (!waiter) clearMarks();
     renderFigures();
     if (!G.townAt) {
       const noAp = G.ap <= 0;
@@ -2098,6 +2104,7 @@
   }
 
   // ---------- 大廳議事 ----------
+  const isMuteP = p => !!S.mute && p.id === S.mute.id;
   async function assembly(auto) {
     if (!auto) spend();
     G.assemblyDay = G.night;
@@ -2109,10 +2116,19 @@
     if (npcs.length < 3) { await say("", A_.nobody, true); return showLocation(); }
     // 親眼看過你釘死畫皮的人，會先站出來替你說話
     const voucher = npcs.find(p => p.vouch && !p.fake);
-    if (voucher) await say(name(voucher), S.witness.vouch.replace(/\{w\}/g, name(voucher)), true);
-    const votes = new Map(), accusers = new Map();
+    if (voucher) await say(name(voucher), (isMuteP(voucher) ? S.mute.vouch : S.witness.vouch).replace(/\{w\}/g, name(voucher)), true);
+    const isStaff = p => S.people[p.id].kind === "staff";
+    const isMute = isMuteP;
+    // 啞姑不會說話：理由裡要「說話」才成立的句子，她用不上
+    const mutefilter = (a, arr) => isMute(a) ? arr.filter(t => !/說話|搭了幾句/.test(t)) : arr;
+    const culprit = G.plot && P(G.plot.culprit);
+    // 真夥計不會平白無故指認同事；除非已經有證據、或已經識破了
+    const canAccuse = (a, p) => a.fake || !isStaff(a) || !isStaff(p) || p.known || (culprit === p && culprit.evidence);
+    const votes = new Map(), accusers = new Map(), defenders = new Map(), spoke = new Set();
     const fakesOf = except => npcs.filter(p => p.fake && p !== except);
-    for (const a of shuffle(npcs).slice(0, 3)) {
+    // ---- 第一輪：指認 ----
+    for (const a of shuffle(npcs).slice(0, Math.random() < 0.5 ? 2 : 3)) {
+      if (spoke.has(a)) continue;   // 已經站出來袒護過的人，不再發言
       let b = null, line = "";
       const others = npcs.filter(p => p !== a);
       if (a.fake) {
@@ -2122,28 +2138,58 @@
         line = freshPick("accuseFake:" + G.night, A_.accuseFake).replace(/\{b\}/g, name(b));
         if (Math.random() < 0.35) line += "\n" + pick(A_.fakeTell).replace(/\{a\}/g, name(a));
       } else {
-        const culprit = G.plot && P(G.plot.culprit);
-        const known = others.find(p => p.known);
-        const grudge = (S.grudges[a.id] || []).map(P).filter(p => p && p.status === "in");
+        const pool = others.filter(p => canAccuse(a, p));
+        const known = pool.find(p => p.known);
+        const grudge = (S.grudges[a.id] || []).map(P).filter(p => p && p.status === "in" && pool.includes(p));
+        const fakes = fakesOf(a).filter(p => pool.includes(p));
         if (culprit && culprit.evidence && culprit.status === "in" && culprit !== a) b = culprit;
         else if (known) b = known;
-        else if (fakesOf(a).length && Math.random() < 0.5) b = pick(fakesOf(a));
+        else if (fakes.length && Math.random() < 0.5) b = pick(fakes);
         else if (grudge.length && Math.random() < 0.6) b = pick(grudge);
-        else if (Math.random() < 0.6) b = pick(others);
+        else if (pool.length && Math.random() < 0.6) b = pick(pool);
         if (!b) continue;
         if (grudge.includes(b) && !b.fake && Math.random() < 0.7) line = pick(A_.grudge).replace(/\{b\}/g, name(b));
         else {
-          const reason = b.fake && Math.random() < 0.6 ? fill(pick(tellsOf(b)), b) : pick(A_.reasons).replace(/\{b\}/g, name(b));
+          const reasons = mutefilter(a, A_.reasons);
+          const reason = b.fake && Math.random() < 0.6 ? fill(pick(mutefilter(a, tellsOf(b))), b) : pick(reasons).replace(/\{b\}/g, name(b));
           const forms = A_.accuseReal.filter(f => !(S.people[a.id].noEyes && f.includes("看見")));
           line = freshPick("accuse:" + G.night, forms).replace(/\{b\}/g, name(b)).replace("{r}", reason);
         }
       }
+      spoke.add(a);
       votes.set(b, (votes.get(b) || 0) + 1);
       accusers.set(b, [...(accusers.get(b) || []), a]);
       await say(name(a), line, true);
+      // ---- 有人站出來袒護：只回應「剛被指認的人」；每場最多兩位 ----
+      if (defenders.size < 2 && !defenders.has(b)) {
+        const cands = npcs.filter(p => !spoke.has(p) && p !== b);
+        let d = null;
+        if (isStaff(b)) d = cands.find(p => !p.fake && isStaff(p) && Math.random() < 0.7);              // 夥計護夥計
+        if (!d && b.fake) d = cands.find(p => p.fake && Math.random() < 0.4);                           // 畫皮護畫皮
+        if (!d) d = cands.find(p => !p.fake && !(S.grudges[p.id] || []).map(P).includes(b) && Math.random() < 0.25);
+        if (d) {
+          spoke.add(d);
+          defenders.set(b, d);
+          const pool = isMute(d) ? A_.defendMute : (isStaff(b) && isStaff(d) ? A_.defendStaff : A_.defendIn);
+          let dl = freshPick("defend:" + G.night + (isMute(d) ? "m" : isStaff(b) && isStaff(d) ? "s" : "g"), pool).replace(/\{a\}/g, name(a)).replace(/\{b\}/g, name(b)).replace(/\{d\}/g, name(d));
+          if (d.fake && Math.random() < 0.35) dl += "\n" + pick(A_.fakeTell).replace(/\{a\}/g, name(d));
+          await say(name(d), dl, true);
+        }
+      }
     }
     if (!votes.size) { await say("", A_.nobody, true); return showLocation(); }
-    const top = [...votes.entries()].sort((x, y) => y[1] - x[1] || Math.random() - 0.5)[0][0];
+    // 袒護的人替被指認者抵一票；票數最高的人才會被議論
+    const net = p => (votes.get(p) || 0) - (defenders.has(p) ? 1 : 0);
+    const best = Math.max(...[...votes.keys()].map(net));
+    if (best <= 0) { await say("", A_.stalemate, true); if (!auto) await showLocation(); return; }
+    const tops = [...votes.keys()].filter(p => net(p) === best);
+    let top = tops[0];
+    if (tops.length > 1) {
+      await say("", A_.tie.replace("{list}", tops.map(name).join("、")), true);
+      const t = await choose("要處理誰？", [...tops.map(p => ({ label: name(p), value: p })), { label: A_.disbandLabel, value: null }]);
+      if (!t) { await say("", A_.disband, true); if (!auto) await showLocation(); return; }
+      top = t;
+    }
     const nb = name(top), C = A_.choices;
     await say("", A_.verdict.replace(/\{b\}/g, nb), true);
     const c = await choose(`要怎麼處理${nb}？`, [
@@ -2871,6 +2917,7 @@
     if (G.out) return showTown(text);
     await staleTasks();
     waitingSay = 0;                                  // 回到可以自由操作的畫面：保險起見歸零
+    if (!waiter) clearMarks();
     ensureScene(`loc_${G.loc}.jpg`);
     const here = renderFigures();
     const L = S.locations[G.loc];
@@ -3134,7 +3181,7 @@
       if (t === H.none) note(o, "葉姑娘說，聽不到心跳", 1.5);
     }
     else if (p.fake) t = pick(S.askFake);
-    else if (o.fake && Math.random() < 0.6) t = pick(S.askAboutFake);
+    else if (o.fake && Math.random() < 0.6) t = pick(isMuteP(p) ? S.askAboutFake.filter(x => !/說話/.test(x)) : S.askAboutFake);
     else t = (d.opinions && d.opinions[o.id]) || pick(S.opinionsDefault);
     const said = fill(t, p, { b: name(o) });
     G.heard = G.heard || {};
@@ -3252,7 +3299,7 @@
     await say("", fill(S.dispose.expelText, p), true);
     if (ws0) {                                          // 牠已經走了，在場的人用剛剛的名單
       markDisposal("expel");
-      for (const w of shuffle(ws0.filter(w => !w.fake)).slice(0, 2)) await say(name(w), pick(K.expelSee).replace(/\{w\}/g, name(w)), true);
+      for (const w of shuffle(ws0.filter(w => !w.fake)).slice(0, 2)) await say(name(w), pick(isMuteP(w) ? S.mute.seeExpel : K.expelSee).replace(/\{w\}/g, name(w)), true);
     }
     await afterAction(null);
   }
@@ -3382,7 +3429,8 @@
       const slip = w.fake && Math.random() < W.fakeSlip;      // 畫皮的反應不對勁（線索）
       if (slip) note(w, kind === "reveal" ? "看見同伴被揭穿時，反應不對勁" : "看見有人被殺時，反應不對勁", 2);
       let t;
-      if (w.id === "han" && !w.fake && kind === "kill") t = p.fake ? W.hanFake : W.hanReal;
+      if (w.id === S.mute.id && !w.fake && !slip && kind === "kill") t = bonded(w.id, p.id) ? pick(S.mute.seeBond) : pick(p.fake ? S.mute.seeFake : S.mute.seeReal);   // 啞姑不會尖叫、也不會喊
+      else if (w.id === "han" && !w.fake && kind === "kill") t = p.fake ? W.hanFake : W.hanReal;
       else if (!w.fake && bonded(w.id, p.id) && kind === "kill") t = p.fake ? W.bondFake : W.bondReal;
       else if (kind === "reveal") t = slip ? pick(W.fakeSeeReveal) : w.id === S.mute.id ? S.mute.reveal : (S.seeReveal[w.id] || pick(W.realSeeReveal));
       else if (slip) t = pick(p.fake ? W.fakeSeeFake : W.fakeSeeReal);
@@ -3982,7 +4030,7 @@
   function resetFlow() {
     session++;
     if (typer) clearTimeout(typer.t);
-    typer = null; waiter = null; docClose = null; idle = false; waitingSay = 0;
+    typer = null; waiter = null; docClose = null; idle = false; waitingSay = 0; clearMarks();
     if (confirmResolve) { confirmResolve = null; }
     ["narration", "doc-modal", "panel-modal", "confirm", "result", "hud"].forEach(id => $(id).classList.add("hidden"));
     $("fade").classList.remove("on");
