@@ -2867,6 +2867,14 @@
       b.querySelector("[data-back]").addEventListener("click", () => openCodex("people"));
       const pic = b.querySelector(".detail .pic"), flip = b.querySelector("[data-flip]");
       let fake = false;
+      // 人和畫皮的圖寬度不一樣（例如郎中背的藥箱）：兩張用同一個縮放，切換時人物大小才不會跳
+      const ims = [human, `fig_${id}_fake.png`].map(f => { const im = new Image(); im.src = `assets/${f}`; return im; });
+      const fit = () => {
+        if (!ims.every(im => im.naturalWidth)) return;
+        const asp = Math.max(...ims.map(im => im.naturalWidth / im.naturalHeight)), box = pic.clientWidth / pic.clientHeight;
+        pic.style.backgroundSize = `auto ${Math.min(100, box / asp * 100)}%`;
+      };
+      ims.forEach(im => im.addEventListener("load", fit)); fit();
       flip.addEventListener("click", () => {
         fake = !fake;
         pic.style.backgroundImage = `url(assets/${fake ? `fig_${id}_fake.png` : human})`;
