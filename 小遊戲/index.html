@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>樓客小遊戲</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .list { display: grid; gap: 10px; }
+  .card { display: block; text-decoration: none; color: var(--teal); border: 1px solid var(--teal-line); padding: 12px 14px; background: rgba(143, 232, 210, .04); }
+  .card:hover { background: rgba(143, 232, 210, .12); }
+  .card b { font-size: 1.15em; letter-spacing: .15em; }
+  .card .pl { color: var(--teal-dim); margin-left: .6em; font-size: .9em; }
+  .card p { margin: .4em 0 0; color: var(--teal-dim); line-height: 1.6; font-size: .92em; }
+  .badge { color: var(--gold); font-size: .8em; margin-left: .5em; border: 1px solid rgba(232, 199, 106, .5); padding: 0 .4em; }
+  .rule { color: var(--teal-dim); font-size: .88em; line-height: 1.7; margin-top: 16px; }
+</style>
+</head>
+<body class="bg" style="--bg:url(../game/assets/town_map.jpg)">
+<div class="box">
+  <h1>鎮上打工</h1>
+  <p class="sub">小遊戲備案測試區。每個小遊戲都可以「快速領取」或「玩小遊戲」。</p>
+  <div class="list">
+    <a class="card" href="8_渡口釣魚.html"><b>渡口釣魚</b><span class="pl">渡口・船家</span><span class="badge">製作中</span>
+      <p>看浮標提竿，按住收線、魚掙扎時放手。有時候會釣上不該釣的東西。</p></a>
+    <a class="card" href="1_核對戶籍冊.html"><b>核對戶籍冊</b><span class="pl">縣衙・鄒主簿</span><span class="badge">推薦</span>
+      <p>比對原冊和抄本，點出抄錯的字。練的就是查路引的眼力。</p></a>
+    <a class="card" href="2_小七算帳.html"><b>小七算帳</b><span class="pl">市集・貨郎小七</span>
+      <p>幫客人結帳，從三個總數裡挑對的。用的是遊戲裡真的道具價錢。</p></a>
+    <a class="card" href="3_渡口搬貨.html"><b>渡口搬貨</b><span class="pl">渡口・船家</span>
+      <p>游標來回擺動，對準格子按下。手感型，一箱比一箱快。</p></a>
+    <a class="card" href="4_城隍廟記籤.html"><b>城隍廟記籤</b><span class="pl">城隍廟・廟祝老溫</span>
+      <p>記住籤筒跳出來的籤，照順序排回去。記錯一支就結束。</p></a>
+    <a class="card" href="5_渡口接錢.html"><b>渡口接錢</b><span class="pl">渡口・船家</span><span class="badge">動作</span>
+      <p>拖動錢袋接住落下的銅錢，躲開會飄的紙錢。</p></a>
+    <a class="card" href="6_夜市猜碗.html"><b>夜市猜碗</b><span class="pl">夜市・賭攤</span><span class="badge">動作</span>
+      <p>三只茶碗換來換去，猜銅錢在哪只碗底下。一局比一局快。</p></a>
+    <a class="card" href="7_亂葬崗鬼火.html"><b>亂葬崗鬼火</b><span class="pl">亂葬崗・孟婆子</span><span class="badge">動作</span>
+      <p>墳頭冒出鬼火就點滅，看到孟婆子的燈籠別碰。</p></a>
+  </div>
+  <p class="rule">獎勵（共用，在 common.js 調整）：快速領取 40 文；小遊戲依表現 1～1.5 倍（40～60 文），玩輸也保底 1 倍。<br>
+    新增備案：複製任一個 html 改內容，呼叫 MG.intro() 開場、MG.done(0～1 的分數) 結算，再到這頁加一張卡片。</p>
+</div>
+</body>
+</html>

@@ -626,7 +626,7 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 | 身分 | 挑著貨擔走南闖北的貨郎，什麼都賣，什麼都打聽得到 |
 | 外貌 | 精瘦、笑嘻嘻，頭上綁著布巾，肩上挑一根扁擔，兩頭的貨箱掛滿小鏡子、銅鈴、香包、針線；腰間掛一面撥浪鼓 |
 | 個性 | 嘴甜、愛講價、消息靈通；說話時眼睛一直在看你身上有什麼值錢的東西 |
-| 玩法 | 市集裡賣銅鏡、香灰等稀有道具；花錢打聽「誰坐船來過霜渡」 |
+| 玩法 | 市集裡賣銅鏡、香灰等稀有道具 |
 | 主線 | 他一直在找一面「照不出人的鏡子」。後來才知道，委託他的人沒有臉 |
 
 **英文**
@@ -712,8 +712,35 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 
 ---
 
+### 21-1. 渡口漁夫 余老篙
+- 檔名：`NPC/鎮上NPC/char_yu.jpg`（✅ 已完成）
+
+| 項目 | 內容 |
+|---|---|
+| 姓名 | 余水根，人稱「余老篙」，五十五歲 |
+| 身分 | 在霜渡撐了一輩子船、打了一輩子魚的老漁夫，住在渡口邊的船棚裡 |
+| 外貌 | 精瘦黝黑，斗笠蓑衣，褲管捲到膝蓋、赤腳；肩上站著一隻脖子套草環的魚鷹，手握竹篙，腰間掛著魚簍 |
+| 個性 | 話少，愛哼走調的漁歌；對河很敬畏：「河裡撈上來的東西，先問是誰家的，再問是什麼。」 |
+| 玩法 | 常駐渡口；之後的釣魚系統（教你釣魚、收漁獲換銅錢） |
+| 主線（建議，可改） | 他把撈上來、沒人認領的東西都擺在船棚裡，其中有一隻**紅色繡花小鞋**，和釣魚會釣到的那隻一模一樣，是二十年前結冰那年撈到的 |
+
+**英文**
+```
+gritty ink illustration, bold linework, muted earthy colors, plain white background, knee-up front view, centered, old Chinese river fisherman, 55 years old, lean and sun-darkened, wide conical bamboo hat, straw rain cape over his shoulders, trousers rolled up to the knees, barefoot, a black cormorant perched on his shoulder with a straw ring around its neck, gripping a long bamboo punting pole, a woven fish basket hanging at his waist, deep squint lines, quiet weathered gaze, looking straight at the viewer, Five Dynasties period northern China
+```
+**中文**
+```
+粗線條墨線插畫，低彩度土色調，純白背景，正面膝上構圖，人物置中，年老的河上漁夫，五十五歲，精瘦黝黑，戴寬邊竹斗笠，肩披蓑衣，褲管捲到膝蓋，赤腳，肩上站著一隻脖子套著草環的黑色魚鷹，手握一根長竹篙，腰間掛著竹編魚簍，眼角很深的皺紋，沉靜飽經風霜的眼神，直視觀看者，五代十國北方
+```
+> - AI 常把魚鷹畫成烏鴉或亂飛的鳥：畫不好就加 `cormorant standing calmly, long hooked beak`，或拿掉魚鷹、改成手提一串魚。
+> - 斗笠容易把臉整個遮暗：要看清楚臉就加 `hat tilted back, face clearly visible`。
+
+---
+
 ### 22. 鎮上地點背景（✅ 已完成）
-已放在 `background/`：`霜渡鎮map.png`（出門時的鎮上地圖）、`市集早上／晚上.png`、`城隍廟早上／晚上.png`、`亂葬崗早上／晚上.png`、`青綠幽影古代縣衙大堂.png`（縣衙只有一張，白天用調亮的版本）。
+已放在 `background/`：`霜渡鎮map.png`（出門時的鎮上地圖）、`市集早上／晚上.png`、`城隍廟早上／晚上.png`、`亂葬崗早上／晚上.png`、`青綠幽影古代縣衙大堂.png`（縣衙只有一張，白天用調亮的版本）、`渡口_早上／晚上.png`。
+
+> 地圖上原本沒畫「渡口」的地名牌，打包時由 `tools/build_town.py` 自動補上（`MAP_PLAQUES`），原圖不用改。
 
 > 早上版用在白天，晚上版用在「黃昏」（行動點剩 3 點以下）。
 
@@ -780,8 +807,9 @@ gritty ink illustration, bold linework, muted earthy colors, plain white backgro
 
 ### 清單（打勾用）
 - [x] 鎮上的人：鄒主簿、小七、老溫、孟婆子（放在 `NPC/鎮上NPC/char_<id>.jpg`）
+- [x] 渡口漁夫 余老篙（`NPC/鎮上NPC/char_yu.jpg`，§21-1）
 - [x] 黑子（`NPC/鎮上NPC/char_heizi.jpg`；死去版不需要，遊戲裡牠死了就不再出現）
-- [x] 鎮上地點：鎮上地圖、市集、城隍廟、亂葬崗（早晚各一）、縣衙
+- [x] 鎮上地點：鎮上地圖、市集、城隍廟、亂葬崗、渡口（早晚各一）、縣衙
 
 **§17–22 全部完成。**（§23 結局插圖選做、§24–25 過客待產）
 
@@ -904,3 +932,66 @@ character sheet of six hands of {角色描述}, back of the hand view, fingers p
 | 秦嬸 `qin` | 1 | `a stout cook woman in her fifties, thick strong fingers, small burn scars and knife nicks, flour on the skin, dark sleeve at the wrist` | 五十多歲的壯實廚娘，粗壯有力的手指，有小燙疤和刀痕，皮膚沾著麵粉，手腕是深色袖口 |
 
 > 「破綻要細微」是指臉；手的破綻是玩家要「看手」才找得到的線索，所以要畫到**仔細看一定看得出來**。
+
+---
+
+## 十、鎮上打工小遊戲（素材表＋背景）
+
+小遊戲的測試版放在 `小遊戲/`。現在的物件都是程式畫的，可以玩，但比較陽春；有圖之後換上去。
+
+**產圖小提醒**（跟手部素材表一樣）
+- 素材表：背景要**純白**，物件**互不重疊、間隔平均**，不要有文字標號。我會用切手的那套程式切開、去背。
+- 背景圖：16:9（1280×720 以上），風格前綴、負面提示詞照舊，跟鎮上地點背景同一套。
+- 生好後存到 `素材/小遊戲/<遊戲>/`，檔名照下表。
+- 物件上的顏色會保留一部分：銅錢要偏黃、紙錢要偏白、鬼火類的光我用程式畫，不用生。
+
+### 素材表共用模板
+
+**英文**（`{N}`＝幾個、`{排法}`＝例如 `2 rows of 4`、`{物件}`＝下表）
+```
+realistic photograph, Five Dynasties period northern China, 10th century, studio product photo of {N} separate objects arranged in {排法}, each object isolated and evenly spaced, pure white background, soft even light, clear outline, sharp focus, no overlap, {物件}
+```
+**中文**
+```
+寫實照片，中國五代十國時期，十世紀，{N} 個獨立物件的棚拍商品照，排成{排法}，每個物件分開、間隔平均，純白背景，柔和均勻光線，輪廓清楚，對焦清晰，互不重疊，{物件}
+```
+**負面提示詞**：共用的那串，再加 `overlapping objects, cropped objects, background scene, table, hands holding objects, people, text, numbers, labels`
+
+### 清單（★ 先做；其他的程式畫的已經能用，有空再補）
+
+| 遊戲 | 檔名 | 類型 | 英文 `{物件}`／內容 | 中文 |
+|---|---|---|---|---|
+| ✅ 渡口釣魚 | `fish_bg.jpg`（已完成：`素材/background/釣魚_早上.png`、`釣魚_晚上.png`） | 背景 16:9 | night river seen from an old wooden pier, black still water with raindrop ripples, a bamboo fishing rod reaching into the frame from the bottom, distant ferry lanterns reflected on the water, mist | 從老木碼頭往下看的夜晚河面，漆黑平靜的河水，雨點漣漪，一根竹釣竿從畫面下方伸出，遠處渡口燈籠倒映在水面，霧氣 |
+| ★ 渡口釣魚 | `fish_sheet.png`＋`fish_hand.png` | 素材表（**像素風**） | 背景是像素風，這兩張不要用上面的寫實模板，改用下方「釣獲素材（像素風）」的提示詞 | 同左 |
+| ★ 疊疊樂堆貨 | `stack_bg.jpg` | 背景 16:9 | side view of a rainy ferry dock at dusk, wooden jetty along the bottom, a moored cargo boat, wide empty dark sky in the upper two thirds | 雨中黃昏的渡口側面，畫面下緣是木棧橋，一艘停泊的貨船，上方三分之二是空曠的暗色天空 |
+| ★ 疊疊樂堆貨 | `stack_sheet.jpg` | 素材表 2×3 | `straight side view, flat bottoms: a wooden cargo crate, a hemp rice sack, a sealed clay wine jar, a bundle of charcoal tied with rope, a salt sack, a rattan chest` | 正側面、底部平整：一個木貨箱、一袋麻布米袋、一個封口陶酒罈、一捆麻繩綁的木炭、一袋鹽包、一個藤箱 |
+| 渡口接錢 | `coin_sheet.jpg` | 素材表 1×4 | `front view: one ancient Chinese bronze coin with a square hole, one sheet of yellow joss paper money with a red stamped seal, one silver ingot (yuanbao), an open cloth money pouch with a red drawstring` | 正面：一枚方孔青銅古錢、一張蓋紅印的黃色紙錢、一錠銀元寶、一個紅繩束口的布錢袋（袋口打開） |
+| 夜市猜碗 | `bowl_sheet.jpg` | 素材表 1×2 | `side view: a coarse grey-green ceramic tea bowl turned upside down; the same bowl upright` | 側面：一只倒扣的灰青色粗瓷茶碗；同一只碗正放 |
+| 夜市猜碗 | `bowl_bg.jpg` | 背景 16:9 | top-down view of an old wooden gambling table at a night market, a single oil lamp at the edge, worn wood grain, empty center | 俯瞰夜市的老木頭賭桌，桌邊一盞油燈，磨舊的木紋，桌面中央空著 |
+| 亂葬崗鬼火 | `grave_sheet.jpg` | 素材表 1×4 | `front view: three different small grave mounds each with a weathered wooden grave marker, one lit red paper lantern on a short pole` | 正面：三座不同的小墳堆，各插一塊風化的木牌；一盞點亮的紅紙燈籠（短竿） |
+| 藥櫃三消（還沒決定做） | `herb_sheet.jpg` | 素材表 2×4 | `top-down view, each on its own small square of paper: ginseng root, sliced angelica root, goji berries, licorice slices, cinnabar lump, mugwort bundle, peach wood twig, realgar crystals` | 俯視，每樣放在一小張方紙上：人參、當歸片、枸杞、甘草片、硃砂塊、艾草束、桃木枝、雄黃 |
+
+
+### 釣獲素材（像素風，配合 `釣魚_早上／晚上`）
+
+魚一律頭朝左；素材表 1600px 寬以上；純白背景、互不重疊、不要文字。生好放 `素材/小遊戲/渡口釣魚/`。
+
+**`fish_sheet.png`（2×4）**
+```
+pixel art sprite sheet, 16-bit style matching a Chinese riverside town scene, 8 separate objects arranged in 2 rows of 4, each object isolated and evenly spaced, pure white background, side view, clear dark outline, no overlap, no text:
+row 1: a carp, a catfish with long whiskers, a slim brown eel curled in an S shape, a small silver crucian carp
+row 2: a worn straw sandal, a string of rusty green copper coins with square holes, a soggy stack of yellow joss paper with red stamps, a small red embroidered shoe
+```
+```
+像素風素材表，16-bit 風格，配合中國河邊小鎮場景，8 個獨立物件排成上下兩排各 4 個，每個物件分開、間隔平均，純白背景，側面，清楚的深色輪廓，互不重疊，不要文字：
+上排：一條鯉魚、一條長鬚鯰魚、一條彎成 S 形的褐色鱔魚、一條小銀色鯽魚
+下排：一隻破草鞋、一串生綠鏽的方孔銅錢、一疊泡濕的蓋紅印黃紙錢、一隻紅色繡花小鞋
+```
+
+**`fish_hand.png`（單張）**
+```
+pixel art sprite, 16-bit style, a single pale swollen human hand hanging upside down from a fishing hook caught on its index finger, fingers curled, wet, grey-blue skin, torn dark sleeve at the wrist, no blood, isolated on pure white background, clear dark outline
+```
+```
+像素風素材，16-bit 風格，一隻蒼白浮腫的人手，食指勾在魚鉤上、整隻手倒吊著，手指微彎，濕的，灰青色皮膚，手腕處是破爛的深色袖口，無血，純白背景，清楚的深色輪廓
+```

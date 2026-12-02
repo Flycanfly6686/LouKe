@@ -279,6 +279,12 @@ h3.sub { font-size: 1.05em; color: var(--teal); letter-spacing: .3em; margin: .9
 .roster-grid .card.unknown .nm { color: var(--teal-dim); }
 .detail { display: flex; gap: 1.4em; align-items: flex-start; }
 .detail .pic { flex: 0 0 13em; height: 20em; background: center bottom / contain no-repeat; }
+.detail .pic-col { flex: 0 0 13em; display: flex; flex-direction: column; align-items: center; gap: .7em; }
+.detail .pic-col .pic { flex: none; width: 100%; transition: filter .3s; }
+.detail .pic-col .pic.fake { animation: jitter 2.4s infinite; }
+.detail .pic-col .flip { font-family: var(--kai); font-size: .85em; letter-spacing: .15em; padding: .35em 1em; color: var(--teal); background: rgba(3, 17, 16, .7); border: 1px solid var(--teal-line); cursor: pointer; }
+.detail .pic-col .flip:hover { border-color: var(--teal); }
+.detail .pic-col .hint { margin: 0; color: var(--teal-dim); font-size: .75em; text-align: center; }
 .detail .info { flex: 1; line-height: 1.7; }
 .detail .role { color: var(--teal); margin: 0 0 .4em; letter-spacing: .2em; }
 .detail .kv { margin: .2em 0; }
@@ -401,3 +407,61 @@ button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(-
 .art-view { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; cursor: zoom-out; }
 .art-view .art-img { width: min(92vw, calc(82vh * 16 / 9)); aspect-ratio: 16 / 9; background-size: contain; background-position: center; background-repeat: no-repeat; }
 .art-view .art-cap { color: #f2d27a; letter-spacing: .3em; }
+
+/* 鎮上地圖：不放對話框，直接點地圖上的地名；左下角只留一行小提示和「回客棧」 */
+#stage.town-map #dialog { left: 3%; right: auto; bottom: 3%; min-height: 0; padding: .35em .5em .35em .9em; background: rgba(4, 14, 13, .55);
+  border-color: rgba(80, 140, 130, .35); box-shadow: none; display: flex; align-items: center; gap: .9em; cursor: default; }
+#stage.town-map #speaker, #stage.town-map #dialog .next { display: none; }
+#stage.town-map #text { font-size: .82em; color: #b9cfca; min-height: 0; margin: 0; letter-spacing: .08em; }
+#stage.town-map #actions { margin: 0; }
+#stage.town-map #actions button { font-size: .85em; padding: .3em .9em; }
+/* 地名會輕輕亮一下，提示可以點（手機沒有滑鼠移上去的效果） */
+#stage.town-map .town-spot { animation: townSpot 3.2s ease-in-out infinite; }
+#stage.town-map .town-spot:hover, #stage.town-map .town-spot:focus-visible { animation: none; opacity: 1; }
+@keyframes townSpot { 0%, 100% { opacity: 0; } 50% { opacity: .4; } }
+
+/* ---------- 渡口釣魚（fishing.js）：畫面全滿，UI 浮在畫面上 ---------- */
+#fish { position: absolute; inset: 0; z-index: 30; background: #020807; animation: fish-in .25s; font-size: clamp(12px, 1.6vw, 18px); }
+#fish.out { opacity: 0; transition: opacity .25s; }
+@keyframes fish-in { from { opacity: 0; } }
+#fish .fish-box { position: relative; width: 100%; height: 100%; }
+#fish canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+#fish .fish-info { position: absolute; left: 1.2em; top: 1em; padding: .3em .9em; border-radius: 1em; background: rgba(3, 17, 16, .66); color: var(--teal-dim); font-size: .85em; letter-spacing: .08em; pointer-events: none; }
+#fish .fish-info b { color: var(--teal); }
+#fish #quit { position: absolute; right: 1.2em; top: 1em; padding: .3em .9em; border-radius: 1em; background: rgba(3, 17, 16, .66); color: var(--teal-dim); font-size: .85em; text-decoration: none; }
+#fish #quit:hover { color: var(--teal); }
+/* 中上：拉力、收線（只在收線時出現；提示那一行畫在畫布最上面） */
+#fish .bars { position: absolute; left: 50%; top: calc(10px + 36px + .6em); transform: translateX(-50%); width: 40%; display: grid; grid-template-columns: 2.6em 1fr; gap: .35em .5em; align-items: center;
+  padding: .45em .8em; border-radius: .5em; background: rgba(3, 17, 16, .66); color: var(--teal-dim); font-size: .8em; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#fish .bars.on { opacity: 1; }
+#fish .bar { position: relative; height: .65em; border-radius: .35em; overflow: hidden; background: rgba(0, 0, 0, .5); box-shadow: inset 0 0 0 1px var(--teal-line); }
+#fish .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--teal); border-radius: .35em; }
+#fish #ten-bar::after { content: ""; position: absolute; left: 80%; right: 0; top: 0; bottom: 0; background: rgba(200, 53, 44, .4); }
+#fish #ten-bar.hot > i { background: var(--blood); }
+/* 下方字幕：幾秒後淡出 */
+#fish .msg { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); max-width: 56%; padding: .45em 1.1em; border-radius: .5em; background: rgba(3, 17, 16, .72);
+  color: #cfe0db; text-align: center; line-height: 1.5; font-size: .9em; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#fish .msg.on { opacity: 1; }
+#fish .msg .eerie { color: #b9c9c4; }
+/* 右下：圓形按鈕 */
+#fish .fish-act { position: absolute; right: 4%; bottom: 7%; height: 22%; aspect-ratio: 1; border-radius: 50%; padding: 0;
+  font-family: var(--kai); font-size: 1.35em; letter-spacing: .12em; color: var(--teal);
+  background: radial-gradient(circle at 40% 35%, rgba(40, 70, 66, .95), rgba(3, 17, 16, .92) 70%); border: 2px solid var(--teal);
+  box-shadow: 0 0 1.2em rgba(0, 0, 0, .7), inset 0 0 .8em rgba(143, 232, 210, .15);
+  transition: transform .12s, opacity .25s, background .15s, border-color .15s, color .15s;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+#fish .fish-act.hide { opacity: 0; pointer-events: none; transform: scale(.85); }
+#fish .fish-act.held { transform: scale(.93); box-shadow: 0 0 .6em rgba(0, 0, 0, .7), inset 0 0 1.4em rgba(143, 232, 210, .3); }
+#fish .fish-act.go { color: var(--ink); background: radial-gradient(circle at 40% 35%, #fff0b8, #e8c76a 65%); border-color: #fff0b8; animation: fish-go .45s ease-in-out infinite; }
+#fish .fish-act.warn { color: #ffd6d0; background: radial-gradient(circle at 40% 35%, #8a2a22, #3a0c08 70%); border-color: var(--blood); animation: fish-shake .3s infinite; }
+@keyframes fish-go { 50% { transform: scale(1.1); } }
+@keyframes fish-shake { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+
+/* ---------- 夜市猜碗（cups.js）：畫面全滿，押注、提示浮在畫面上 ---------- */
+#cups { position: absolute; inset: 0; z-index: 30; background: #020807; animation: fish-in .25s; font-size: clamp(12px, 1.6vw, 18px); }
+#cups.out { opacity: 0; transition: opacity .25s; }
+#cups .cups-box { position: relative; width: 100%; height: 100%; }
+#cups canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+#cups .hud { position: absolute; left: 1.2em; top: 1em; padding: .3em .9em; border-radius: 1em; background: rgba(3, 17, 16, .66); color: #e8c76a; letter-spacing: .1em; font-size: .9em; }
+#cups .msg { position: absolute; left: 50%; top: 1em; transform: translateX(-50%); padding: .45em 1.2em; border-radius: 1.2em; background: rgba(3, 17, 16, .72);
+  color: #cfe0db; text-align: center; line-height: 1.5; white-space: pre-line; }

@@ -11,7 +11,7 @@
 還沒有立繪的角色：自動用 placeholders.py 畫的剪影代替。
 """
 import os, sys, json, glob, random
-from PIL import Image, ImageOps, ImageDraw, ImageFilter
+from PIL import ImageEnhance, Image, ImageOps, ImageDraw, ImageFilter
 from make_tests import load, cutout, street_scene, door_scene, place, light, SRC, char_dir
 from make_hands import find_image, closeup_bg, CANVAS
 from style_filter import process, duotone, PALETTES, grain, scanlines, fisheye, vignette
@@ -115,6 +115,32 @@ def figure_png(cut, cid, height=520, palette="青"):
     toned.save(os.path.join(OUT, f"fig_{cid}.png"), optimize=True)
 
 
+def figure_color_png(cut, cid, height=520):
+    """圖鑑用的彩色立繪（秘密解鎖後才顯示）：保留原圖顏色，只稍微壓低彩度、加一點顆粒，跟暗色介面搭得起來。"""
+    s = height / cut.height
+    im = cut.resize((max(1, int(cut.width * s)), height), Image.LANCZOS)
+    alpha = im.split()[3]
+    rgb = Image.new("RGB", im.size, (255, 255, 255))
+    rgb.paste(im, mask=alpha)
+    rgb = ImageEnhance.Color(rgb).enhance(0.85)
+    out = grain(rgb, 8).convert("RGBA")
+    out.putalpha(alpha)
+    out.save(os.path.join(OUT, f"fig_{cid}_color.png"), optimize=True)
+
+
+def build_color_figures(ids=None):
+    """只產生圖鑑的彩色立繪（不動其他圖）：python tools/build_game.py --color-figs[=zhou,liu]"""
+    for cid, cfg in CHARS.items():
+        if cid.startswith("passer_") or (ids and cid not in ids):
+            continue
+        raw_real, raw_fake, has_art, eyes_src = load_char(cid, cfg)
+        if not has_art:
+            continue
+        prep = (lambda im: ImageOps.mirror(im)) if cfg["flip"] else (lambda im: im)
+        figure_color_png(cutout(prep(raw_real)), cid)
+        print("ok 彩色立繪", cid)
+
+
 def paper_texture():
     w, h = 900, 1200
     random.seed(11)
@@ -204,6 +230,8 @@ def build_only(ids):
         real, fake = cutout(prep(raw_real)), cutout(prep(raw_fake))
         figure_png(real, cid)
         figure_png(fake, f"{cid}_fake", palette="血")
+        if has_art:
+            figure_color_png(real, cid)
         eyes = eyes_in_scene(raw_real.width, eyes_src, cfg["flip"] and has_art, real.info["offset"], real.size)
         save_jpg(process(street_scene(bg_night, real), "青"), f"street_{cid}_real.jpg")
         # 畫皮版門口圖不再產生：遊戲在門口不分真假都顯示真人圖
@@ -243,6 +271,8 @@ def main(debug=False):
         real, fake = cutout(prep(raw_real)), cutout(prep(raw_fake))
         figure_png(real, cid)
         figure_png(fake, f"{cid}_fake", palette="血")        # 人物一覽、真相簿：現形的畫皮
+        if has_art:
+            figure_color_png(real, cid)                   # 圖鑑：秘密解鎖後的彩色立繪
         entry = {"art": has_art}
         if not cfg.get("staff"):
             flip = cfg["flip"] and has_art
@@ -294,7 +324,10 @@ def main(debug=False):
 
 if __name__ == "__main__":
     only = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")]
-    if only:
+    color = [a for a in sys.argv if a.startswith("--color-figs")]
+    if color:
+        build_color_figures([x for x in color[0].split("=", 1)[1].split(",") if x] if "=" in color[0] else None)
+    elif only:
         build_only([x for x in only[0].split(",") if x])
     else:
         main(debug="--debug" in sys.argv)

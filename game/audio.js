@@ -433,6 +433,11 @@ window.SFX = (() => {
       day:  { beat: 1.0, root: 220, home: 4, lo: 0, hi: 8, inst: "harm", vol: 0.22, rhy: [1, 2, 2, 3], rest: [4, 7], drone: [55, 0.025], wind: 0.1, verb: 0.6, sour: 0.15, crows: [9, 16] },
       dusk: { beat: 1.25, root: 207.65, home: 4, lo: -2, hi: 6, inst: "harm", vol: 0.16, rhy: [2, 3, 3], rest: [5, 9], drone: [51.9, 0.07], wind: 0.14, verb: 0.75, sour: 0.35, crows: [7, 13], heart: [6, 10], whisper: [10, 16] }
     },
+    // 渡口：白天笛子慢慢吹、有風；黃昏換古琴、偶爾走音（不放滴水聲）
+    ferry: {
+      day:  { beat: 0.8, root: 261.63, home: 0, lo: -1, hi: 7, inst: "dizi", vol: 0.15, rhy: [1, 2, 1, 3, 2], rest: [3, 5], drone: [65.4, 0.03], wind: 0.06, verb: 0.55 },
+      dusk: { beat: 1.05, root: 220, home: 4, lo: -2, hi: 5, inst: "qin", vol: 0.2, rhy: [2, 1, 3, 2], rest: [4, 7], drone: [55, 0.05], wind: 0.08, verb: 0.7, sour: 0.12 }
+    },
     // ---- 結局配樂（四類＋幾個變化）----
     // 慘劇：低沉持續音、慢心跳、走音的鈴
     endTragic: { day: { beat: 1.3, root: 146.83, home: 4, lo: -3, hi: 3, inst: "harm", vol: 0.14, rhy: [2, 3, 4], rest: [4, 8], drone: [48.99, 0.09], wind: 0.08, verb: 0.75, sour: 0.4, heart: [5, 9], bells: [10, 16], bellF: 196 } },
