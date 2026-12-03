@@ -208,9 +208,6 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 .man-text ol li b { position: absolute; left: .3em; top: .25em; color: #e8c76a; font-weight: normal; }
 .man-text ol li.on { background: rgba(232, 199, 106, .14); color: #f3e2b0; }
 .man-text ul li::before { content: "・"; position: absolute; left: .5em; color: var(--teal-dim); }
-.man-nav { display: flex; justify-content: center; align-items: center; gap: 1.2em; font-size: .9em; color: var(--teal-dim); }
-.man-nav button { padding: .25em 1em; color: var(--teal); background: rgba(3, 17, 16, .6); border: 1px solid var(--teal-line); }
-.man-nav button:disabled { opacity: .35; cursor: default; }
 
 /* 客棧平面圖 */
 .map { display: grid; grid-template-columns: 1fr 1.6fr 1fr; grid-template-rows: auto auto auto; gap: .5em; }

@@ -36,6 +36,8 @@
 
   // ---- 版面：手機的字級由 mobile.css 決定；轉向後補發一次 resize，讓新手提示重新對位 ----
   window.addEventListener("orientationchange", () => setTimeout(() => window.dispatchEvent(new Event("resize")), 300));
+  // 網址列收起／露出時，看得到的高度會變：補發 resize，讓遊戲依新的大小重排
+  if (window.visualViewport) { let t = 0; visualViewport.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => window.dispatchEvent(new Event("resize")), 150); }); }
   window.addEventListener("load", () => {
     // 頂端列在客人資訊後面換行（手機版的 CSS 才會用到）
     const gi = document.getElementById("guest-info");

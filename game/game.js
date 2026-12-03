@@ -301,11 +301,9 @@
     const text = `<div class="man-text"><h3>${pg.title}</h3>${pg.lead ? `<p class="lead">${pg.lead}</p>` : ""}
       ${(pg.items || []).length ? `<ol>${pg.items.map((t, k) => `<li data-m="${k}"><b>${circ(k)}</b>${t}</li>`).join("")}</ol>` : ""}
       ${(pg.notes || []).length ? `<ul>${pg.notes.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`;
-    const nav = `<div class="man-nav"><button data-go="${i - 1}"${i ? "" : " disabled"}>◀ 上一頁</button><span>${i + 1} / ${pages.length}</span><button data-go="${i + 1}"${i < pages.length - 1 ? "" : " disabled"}>下一頁 ▶</button></div>`;
-    openPanel("掌櫃手冊", `<div class="manual">${tabs}<div class="man-page">${pic}${text}</div>${nav}</div>`, b => {
+    openPanel("掌櫃手冊", `<div class="manual">${tabs}<div class="man-page">${pic}${text}</div></div>`, b => {
       $("panel").classList.add("wide");
       b.querySelectorAll("[data-p]").forEach(x => x.addEventListener("click", () => openManual(+x.dataset.p)));
-      b.querySelectorAll("[data-go]").forEach(x => x.addEventListener("click", () => openManual(+x.dataset.go)));
       const lit = k => b.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x.dataset.m === k));
       b.querySelectorAll("[data-m]").forEach(x => x.addEventListener("click", () => lit(x.classList.contains("on") ? null : x.dataset.m)));
     });
