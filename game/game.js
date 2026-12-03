@@ -323,6 +323,11 @@
     return new Promise(res => { panelClose = res; });
   }
   $("btn-panel-close").addEventListener("click", closePanel);
+  $("btn-panel-x").addEventListener("click", closePanel);
+  // 點面板外面的暗處也能關：按下和放開都在暗處才算（在面板裡選字拖到外面不會誤關）
+  let panelDownOut = false;
+  $("panel-modal").addEventListener("pointerdown", e => { panelDownOut = e.target === e.currentTarget; });
+  $("panel-modal").addEventListener("click", e => { if (panelDownOut && e.target === e.currentTarget) closePanel(); panelDownOut = false; });
 
   const seal = (text, bad) => `<div class="seal${bad ? " bad" : ""}">${text.replace("\n", "<br>")}</div>`;
   function foodHint() {                                // 某兩夜的告示末尾，偷偷寫著畫皮不吃飯
