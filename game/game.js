@@ -278,6 +278,7 @@
   });
   function openPanel(title, html, bind) {
     $("panel-title").textContent = title;
+    $("panel").classList.remove("wide");
     $("panel-body").innerHTML = html;
     $("panel-modal").classList.remove("hidden");
     if (bind) bind($("panel-body"));
@@ -287,6 +288,28 @@
     $("panel-modal").classList.add("hidden");
     if (panelClose) { const f = panelClose; panelClose = null; f(); }
   };
+  // 遊戲教學（掌櫃手冊）：每頁一張截圖，圖上的 ①②③ 對應下面的說明，點一下兩邊一起亮
+  function openManual(i) {
+    const pages = S.manual, circ = n => String.fromCharCode(0x2460 + n);       // ①②③…
+    if (i === undefined) { try { i = +localStorage.getItem("louke_manual_page") || 0; } catch (e) { i = 0; } }
+    i = Math.max(0, Math.min(pages.length - 1, i));
+    try { localStorage.setItem("louke_manual_page", i); } catch (e) {}
+    const pg = pages[i], marks = pg.marks || [];
+    const tabs = `<div class="man-tabs">${pages.map((p, k) => `<button data-p="${k}"${k === i ? ' class="on"' : ""}>${p.tab}</button>`).join("")}</div>`;
+    const pic = `<div class="man-pic"><img src="assets/manual/${pg.img}" alt="">${marks.map(([x, y, w, h], k) =>
+      `<div class="man-box${y < 8 && h < 15 ? " low" : ""}" data-m="${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><b>${circ(k)}</b></div>`).join("")}</div>`;
+    const text = `<div class="man-text"><h3>${pg.title}</h3>${pg.lead ? `<p class="lead">${pg.lead}</p>` : ""}
+      ${(pg.items || []).length ? `<ol>${pg.items.map((t, k) => `<li data-m="${k}"><b>${circ(k)}</b>${t}</li>`).join("")}</ol>` : ""}
+      ${(pg.notes || []).length ? `<ul>${pg.notes.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`;
+    const nav = `<div class="man-nav"><button data-go="${i - 1}"${i ? "" : " disabled"}>◀ 上一頁</button><span>${i + 1} / ${pages.length}</span><button data-go="${i + 1}"${i < pages.length - 1 ? "" : " disabled"}>下一頁 ▶</button></div>`;
+    openPanel("掌櫃手冊", `<div class="manual">${tabs}<div class="man-page">${pic}${text}</div>${nav}</div>`, b => {
+      $("panel").classList.add("wide");
+      b.querySelectorAll("[data-p]").forEach(x => x.addEventListener("click", () => openManual(+x.dataset.p)));
+      b.querySelectorAll("[data-go]").forEach(x => x.addEventListener("click", () => openManual(+x.dataset.go)));
+      const lit = k => b.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x.dataset.m === k));
+      b.querySelectorAll("[data-m]").forEach(x => x.addEventListener("click", () => lit(x.classList.contains("on") ? null : x.dataset.m)));
+    });
+  }
   // 遊戲介紹：第一次開始遊戲時自動跳出，之後在設定裡打開
   function openGuide() {
     const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
@@ -1092,8 +1115,23 @@
     rows.push(D.count.replace("{n}", inside().length + 1));
     await narrate([rows.join("\n")]);
   }
+  // 每天早上、晨報之前：提醒下次收稅（最後一次收完就不再跳）
+  async function taxTip() {
+    const n = E.taxNights.find(x => x >= G.night), W = S.taxWarn;
+    if (!n) return;
+    const c = taxOf(n), d = n - G.night, h = G.coins;
+    const body = (d ? W.tipLater.replace("{d}", d).replace("{n}", n) : W.tipToday).replace("{c}", c)
+      + "\n" + W.tipHave.replace("{h}", h) + (h < c ? "\n" + W.tipShort.replace("{d}", c - h) : "");
+    const nar = $("narration");
+    nar.classList.add("tip");
+    nar.querySelector("p").dataset.title = W.tipTitle;
+    await narrate([body]);
+    nar.classList.remove("tip");
+  }
   async function morning() {
     await fadeTo(async () => setScene("loc_kitchen.jpg"));
+    SFX.dawn();                                           // 換日：遠處雞啼＋一聲晨鐘
+    await taxTip();
     const lines = ["雞鳴。\n灶房的火生起來了，天亮了。"];
     // 沒人看見的錯殺：屍體隔天才被發現，大家以為是畫皮幹的
     if ((G.unseenBodies || []).length) {
@@ -2899,6 +2937,7 @@
         ${inGame ? `<button data-act="save">存　檔</button>` : ""}
         <button data-act="load">讀取存檔</button>
         <button data-act="guide">遊戲介紹</button>
+        <button data-act="manual">遊戲教學</button>
         ${slider("music", "音樂音量")}${slider("sfx", "音效音量")}
         <label class="toggle"><input type="checkbox" data-coach ${coachOn() ? "checked" : ""}><span>新手提示</span><small>第一次叩門、第一次白天時，指出每個按鈕的用途（重新打開會從頭再提示一次）</small></label>
         <label class="toggle"><input type="checkbox" data-hint ${mapHints() ? "checked" : ""}><span>地圖提示</span><small>在地圖上標出預告目標、可推進的託付、有人在談事情的地點（密函的可能位置一定會顯示）</small></label>
@@ -2917,6 +2956,7 @@
         const a = x.dataset.act;
         if (a === "save") { closePanel(); await manualSave(); }
         if (a === "guide") { closePanel(); await openGuide(); openSettings(); }
+        if (a === "manual") { closePanel(); openManual(); await new Promise(r => { panelClose = r; }); openSettings(); }
         if (a === "load") {
           if (inGame && !(await confirmBox("讀取存檔？\n目前沒有存檔的進度會遺失。", "讀取"))) return;
           openLoadPanel();
@@ -4255,6 +4295,7 @@
   // ---------- 開始 ----------
   async function begin() {
     resetFlow();
+    try { localStorage.removeItem("louke_coach_seen"); } catch (e) {}   // 新的一局：新手提示從頭再跳一次（讀檔不清）
     newGame();
     setScene("loc_hall.jpg");
     await narrate(S.intro);

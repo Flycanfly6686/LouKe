@@ -45,6 +45,9 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 /* 旁白 */
 #narration { background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 #narration p { text-shadow: 0 0 .5em #000, 0 0 1em #000; font-size: 1.55em; line-height: 2; max-width: 30em; text-align: center; white-space: pre-line; color: #cfe9e2; }
+/* 早上的收稅提醒：金框卡片 */
+#narration.tip p { font-size: 1.2em; max-width: 24em; padding: 1.2em 1.8em; border: 1px solid rgba(232, 199, 106, .6); border-radius: .4em; background: rgba(20, 14, 4, .82); color: #f3e2b0; }
+#narration.tip p::before { content: attr(data-title); display: block; margin-bottom: .4em; font-size: .85em; letter-spacing: .4em; color: #e8c76a; }
 #narration .next, #dialog .next { position: absolute; bottom: 8%; right: 10%; animation: blink 1.2s infinite; font-size: .9em; }
 @keyframes blink { 50% { opacity: .2 } }
 
@@ -178,6 +181,36 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #panel { width: 70%; max-height: 86%; overflow: auto; background: var(--panel); border: 1px solid var(--teal-line); padding: 1.2em 1.6em; text-align: center; }
 #panel h2 { margin: 0 0 .7em; letter-spacing: .3em; font-size: 1.6em; color: #e6f7f2; }
 #panel-body { margin-bottom: 1em; text-align: left; }
+#panel.wide { width: 92%; max-height: 94%; padding: .8em 1.2em; }
+#panel.wide h2 { margin-bottom: .4em; font-size: 1.3em; }
+
+/* 遊戲教學（掌櫃手冊） */
+.manual { display: flex; flex-direction: column; gap: .7em; }
+.man-tabs { display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; }
+.man-tabs button { padding: .2em .8em; font-size: .85em; letter-spacing: .1em; color: var(--teal-dim); background: rgba(3, 17, 16, .6); border: 1px solid var(--teal-line); }
+.man-tabs button.on { color: #10201c; background: var(--teal); border-color: var(--teal); }
+.man-page { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 1.1em; align-items: start; }
+.man-pic { position: relative; line-height: 0; border: 1px solid var(--teal-line); }
+.man-pic img { width: 100%; display: block; }
+.man-box { position: absolute; border: 2px solid transparent; border-radius: 3px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+/* 編號放在框的左上角外面（不蓋住按鈕的字）；太靠上的框改放在左下角外面 */
+.man-box b { position: absolute; left: 0; bottom: 100%; transform: translate(-25%, 15%); width: 1.25em; height: 1.25em; line-height: 1.25em; border-radius: 50%; text-align: center;
+  font-size: .8em; font-weight: normal; color: #241a05; background: #e8c76a; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 .5em rgba(232, 199, 106, .6); }
+.man-box.low b { bottom: auto; top: 100%; transform: translate(-25%, -15%); }
+.man-box.on { border-color: #e8c76a; box-shadow: 0 0 .8em rgba(232, 199, 106, .8); z-index: 2; }
+.man-box.on b { background: #fff0b8; }
+.man-text { max-height: 62vh; overflow: auto; padding-right: .3em; }
+.man-text h3 { margin: 0 0 .4em; font-size: 1.15em; letter-spacing: .2em; color: #e6f7f2; }
+.man-text .lead { margin: 0 0 .5em; color: #cfe9e2; }
+.man-text ol, .man-text ul { margin: 0 0 .6em; padding: 0; list-style: none; }
+.man-text li { position: relative; margin: 0 0 .35em; padding: .25em .4em .25em 1.9em; line-height: 1.5; font-size: .92em; color: #cfe9e2; border-radius: 3px; }
+.man-text ol li { cursor: pointer; }
+.man-text ol li b { position: absolute; left: .3em; top: .25em; color: #e8c76a; font-weight: normal; }
+.man-text ol li.on { background: rgba(232, 199, 106, .14); color: #f3e2b0; }
+.man-text ul li::before { content: "・"; position: absolute; left: .5em; color: var(--teal-dim); }
+.man-nav { display: flex; justify-content: center; align-items: center; gap: 1.2em; font-size: .9em; color: var(--teal-dim); }
+.man-nav button { padding: .25em 1em; color: var(--teal); background: rgba(3, 17, 16, .6); border: 1px solid var(--teal-line); }
+.man-nav button:disabled { opacity: .35; cursor: default; }
 
 /* 客棧平面圖 */
 .map { display: grid; grid-template-columns: 1fr 1.6fr 1fr; grid-template-rows: auto auto auto; gap: .5em; }

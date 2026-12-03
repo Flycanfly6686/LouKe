@@ -743,6 +743,32 @@ window.SFX = (() => {
       s.connect(sf).connect(sg).connect(master); s.start(t); s.stop(t + 1.5);
       thump(t, 42, 1.3);
     },
+    // 換日（每天早上）：遠處一聲雞啼，接一聲低沉的晨鐘
+    dawn() {
+      if (!ctx) return;
+      const t = ctx.currentTime + 0.15;
+      // 雞啼「喔—喔—喔——」：鋸齒波經過兩個共鳴峰，最後一聲拉長、尾音往下掉
+      const seg = [[0, .16, 520, 700], [.2, .16, 560, 760], [.4, .62, 620, 820, 460]];
+      seg.forEach(([d, len, f0, f1, f2]) => {
+        const s = t + d, o = ctx.createOscillator(), g = ctx.createGain(), mix = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f0, s); o.frequency.linearRampToValueAtTime(f1, s + Math.min(.1, len * .5));
+        if (f2) { o.frequency.setValueAtTime(f1, s + len * .6); o.frequency.exponentialRampToValueAtTime(f2, s + len); }
+        const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 28; vg.gain.value = 12; vib.connect(vg).connect(o.frequency); vib.start(s); vib.stop(s + len + .05);
+        [[1400, 4, .6], [2600, 5, .35]].forEach(([fq, q, a]) => { const bp = ctx.createBiquadFilter(), ag = ctx.createGain(); bp.type = "bandpass"; bp.frequency.value = fq; bp.Q.value = q; ag.gain.value = a; o.connect(bp).connect(ag).connect(mix); });
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;          // 隔著雨、在遠處
+        g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.07, s + .03); g.gain.setValueAtTime(.07, s + len * .7); g.gain.exponentialRampToValueAtTime(.001, s + len);
+        mix.connect(lp).connect(g).connect(master); o.start(s); o.stop(s + len + .05);
+      });
+      // 晨鐘：低音、長餘音，跟在雞啼後面
+      const bt = t + 1.3;
+      [[1, .1], [2.76, .04], [5.4, .02]].forEach(([m, a], i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = 196 * m;
+        g.gain.setValueAtTime(0, bt); g.gain.linearRampToValueAtTime(a, bt + .01); g.gain.exponentialRampToValueAtTime(.0008, bt + 5 / (i + 1));
+        o.connect(g).connect(master); o.start(bt); o.stop(bt + 5 / (i + 1) + .05);
+      });
+    },
     knock() { if (!ctx) return; const t = ctx.currentTime + 0.05; [0, 0.32, 0.64].forEach(d => thump(t + d)); },
     door() { if (!ctx) return; thump(ctx.currentTime + 0.02, 55, 1); },
     lamp() {
