@@ -116,6 +116,18 @@ SCENES = {
   L("person " + p.id);
   mark(1, "btn:閒聊"); mark(2, "btn:奉茶"); mark(3, "btn:觀察"); mark(4, "btn:【"); mark(5, "#btn-journal");
 ''',
+    # 情意：蘇姑娘好感、情意都滿，談心／曖昧／表白都出現
+    "love": r'''
+  await start(); await toDay(); await cleanDay();
+  const D = window.__debug, G = D.G;
+  const p = G.people.su;
+  Object.assign(p, { status: "in", fake: false, known: false, met: true, loc: "hall", affection: 4, love: 5, away: false, hiding: false });
+  G.lovers = [];
+  await D.showLocation(); await Wt(500); D.selectPerson("su"); await Wt(1500);
+  L("love 按鈕：" + [...document.querySelectorAll("#actions button")].map(b => b.textContent).join("｜") + " 名牌：" + $("speaker").textContent);
+  const sp = $("speaker"); sp.innerHTML = sp.textContent.replace(/([♥♡]+)/, '<span id="mk-h">$1</span>').replace(/([❀·]+)/, '<span id="mk-f">$1</span>');
+  mark(1, "#mk-h"); mark(2, "#mk-f"); mark(3, "btn:談心"); mark(4, "btn:曖昧"); mark(5, "btn:表白");
+''',
     # 鎮上地圖
     "town": r'''
   await start(); await toDay(); await cleanDay();
@@ -205,7 +217,7 @@ def run(name, body):
 # 兩張並排成一頁：左圖、右圖、右圖額外的框（右圖自己的百分比）
 PAIRS = {"money": ("fish", "cups", [[24, 44, 53, 20]]),       # 猜碗：三只碗
          "judge": ("dispose", "assembly", [])}
-SINGLE = ["door", "tax", "day", "person", "town"]
+SINGLE = ["door", "tax", "day", "person", "love", "town"]
 
 def box(m):
     return [round(m["x"], 1), round(m["y"], 1), round(m["w"], 1), round(m["h"], 1)]
