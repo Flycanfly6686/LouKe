@@ -31,6 +31,11 @@
   [...new Set(Object.values(A.chars).map(c => c.hands).filter(Boolean))].forEach(h => { for (let k = 2; k <= 6; k++) preload.push(`hands_${h}_${k}.jpg`); });
   Object.entries(S.handTalk.marks).forEach(([id, m]) => { if (m.img === 1 && A.chars[id]) preload.push(`hands_${A.chars[id].hands}_1.jpg`); });
   preload.forEach(f => { const im = new Image(); im.src = "assets/" + f; });
+  // 暖機：先在背景把等一下要用的大圖解碼好（第一次顯示時慢的電腦會頓一下）；留著參照，免得被回收
+  let warmed = [];
+  const warmImages = files => {
+    warmed = files.map(f => { const im = new Image(); im.src = "assets/" + f; if (im.decode) im.decode().catch(() => {}); return im; });
+  };
   // 換場景時順便換背景聲：街上、後院、柴房有雨聲；其他室內白天放戲曲；深夜、噩夢只剩底噪
   const OUTDOOR = /^(street_|hands_|loc_yard|loc_woodshed|town_)/;
   let curScene = "";
@@ -317,8 +322,6 @@
     $("panel").scrollTop = 0;
     return new Promise(res => { panelClose = res; });
   }
-  const guideSeen = () => { try { return localStorage.getItem("louke_guide") === "seen"; } catch (e) { return true; } };
-  const markGuide = () => { try { localStorage.setItem("louke_guide", "seen"); } catch (e) {} };
   $("btn-panel-close").addEventListener("click", closePanel);
 
   const seal = (text, bad) => `<div class="seal${bad ? " bad" : ""}">${text.replace("\n", "<br>")}</div>`;
@@ -974,6 +977,8 @@
       if (p.leftHow === "refused" && !p.fake) p.affection -= 2;   // 還在門外，先不跳提示
     });
     if (cfg.minFakes && arrivals.filter(p => p.fake).length < cfg.minFakes && arrivals.length) makeFake(pick(arrivals));
+    // 玩家看開場、告示的時候，先把門口要用的圖解碼好（接第一個客人才不會頓一下）
+    if (arrivals.length) warmImages(["street_empty.jpg", "paper.jpg", ...arrivals.flatMap(p => [`street_${artOf(p.id)}_real.jpg`, `fig_${artOf(p.id)}.png`])]);
 
     setScene("loc_hall.jpg");
     $("hud").classList.remove("hidden");
@@ -4309,7 +4314,7 @@
   $("btn-start").addEventListener("click", async () => {
     if (hasAnySave() && !(await confirmBox("開始新的遊戲？\n存檔不會被刪除，但自動存檔會被新進度覆蓋。", "開始"))) return;
     SFX.init();
-    if (!guideSeen()) { markGuide(); await openGuide(); }
+    await openGuide();                                   // 每次開新遊戲都先看一次遊戲介紹
     $("title-screen").classList.add("hidden"); begin();
   });
   $("btn-load").addEventListener("click", openLoadPanel);
