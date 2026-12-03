@@ -296,13 +296,15 @@
     try { localStorage.setItem("louke_manual_page", i); } catch (e) {}
     const pg = pages[i], marks = pg.marks || [];
     const tabs = `<div class="man-tabs">${pages.map((p, k) => `<button data-p="${k}"${k === i ? ' class="on"' : ""}>${p.tab}</button>`).join("")}</div>`;
-    const pic = `<div class="man-pic"><img src="assets/manual/${pg.img}" alt="">${marks.map(([x, y, w, h], k) =>
-      `<div class="man-box${y < 8 && h < 15 ? " low" : ""}" data-m="${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><b>${circ(k)}</b></div>`).join("")}</div>`;
+    const pic = `<div class="man-pic"><div class="man-img"><img src="assets/manual/${pg.img}" alt="">${marks.map(([x, y, w, h], k) =>
+      `<div class="man-box${y < 8 && h < 15 ? " low" : ""}" data-m="${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><b>${circ(k)}</b></div>`).join("")}</div></div>`;
     const text = `<div class="man-text"><h3>${pg.title}</h3>${pg.lead ? `<p class="lead">${pg.lead}</p>` : ""}
       ${(pg.items || []).length ? `<ol>${pg.items.map((t, k) => `<li data-m="${k}"><b>${circ(k)}</b>${t}</li>`).join("")}</ol>` : ""}
       ${(pg.notes || []).length ? `<ul>${pg.notes.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`;
     openPanel("掌櫃手冊", `<div class="manual">${tabs}<div class="man-page">${pic}${text}</div></div>`, b => {
       $("panel").classList.add("wide");
+      const im = b.querySelector(".man-img img"), fit = () => im.naturalWidth && im.parentNode.style.setProperty("--r", im.naturalWidth / im.naturalHeight);   // 每張圖的長寬比不一樣（並排的圖比較扁）
+      im.complete ? fit() : im.addEventListener("load", fit);
       b.querySelectorAll("[data-p]").forEach(x => x.addEventListener("click", () => openManual(+x.dataset.p)));
       const lit = k => b.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x.dataset.m === k));
       b.querySelectorAll("[data-m]").forEach(x => x.addEventListener("click", () => lit(x.classList.contains("on") ? null : x.dataset.m)));

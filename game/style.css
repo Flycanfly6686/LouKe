@@ -181,17 +181,22 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #panel { width: 70%; max-height: 86%; overflow: auto; background: var(--panel); border: 1px solid var(--teal-line); padding: 1.2em 1.6em; text-align: center; }
 #panel h2 { margin: 0 0 .7em; letter-spacing: .3em; font-size: 1.6em; color: #e6f7f2; }
 #panel-body { margin-bottom: 1em; text-align: left; }
-#panel.wide { width: 92%; max-height: 94%; padding: .8em 1.2em; }
+/* 掌櫃手冊：面板固定高度、自己不捲；分頁 → 圖文（佔滿剩下的高度）→ 關閉，只有右邊說明欄會捲 */
+#panel.wide { width: 92%; height: 94%; max-height: 94%; padding: .8em 1.2em .7em; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; }
+#panel.wide #panel-body { flex: 1; min-height: 0; margin-bottom: .5em; display: flex; flex-direction: column; }
+#panel.wide #btn-panel-close { flex: none; position: static; display: block; width: auto; margin: 0 auto; padding: .3em 2.6em; font-size: .9em; box-shadow: none; }
 #panel.wide h2 { margin-bottom: .4em; font-size: 1.3em; }
 
 /* 遊戲教學（掌櫃手冊） */
-.manual { display: flex; flex-direction: column; gap: .7em; }
+.manual { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .7em; }
 .man-tabs { display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; }
 .man-tabs button { padding: .2em .8em; font-size: .85em; letter-spacing: .1em; color: var(--teal-dim); background: rgba(3, 17, 16, .6); border: 1px solid var(--teal-line); }
 .man-tabs button.on { color: #10201c; background: var(--teal); border-color: var(--teal); }
-.man-page { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 1.1em; align-items: start; }
-.man-pic { position: relative; line-height: 0; border: 1px solid var(--teal-line); }
-.man-pic img { width: 100%; display: block; }
+.man-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1.1em; }
+/* 截圖：在左欄裡等比縮到放得下（寬、高都不超過），框和編號跟著圖 */
+.man-pic { container-type: size; min-height: 0; }
+.man-img { position: relative; width: min(100cqw, calc(100cqh * var(--r, 1.7778))); aspect-ratio: var(--r, 1.7778); line-height: 0; border: 1px solid var(--teal-line); box-sizing: border-box; }
+.man-img img { width: 100%; height: 100%; display: block; }
 .man-box { position: absolute; border: 2px solid transparent; border-radius: 3px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 /* 編號放在框的左上角外面（不蓋住按鈕的字）；太靠上的框改放在左下角外面 */
 .man-box b { position: absolute; left: 0; bottom: 100%; transform: translate(-25%, 15%); width: 1.25em; height: 1.25em; line-height: 1.25em; border-radius: 50%; text-align: center;
@@ -199,7 +204,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 .man-box.low b { bottom: auto; top: 100%; transform: translate(-25%, -15%); }
 .man-box.on { border-color: #e8c76a; box-shadow: 0 0 .8em rgba(232, 199, 106, .8); z-index: 2; }
 .man-box.on b { background: #fff0b8; }
-.man-text { max-height: 62vh; overflow: auto; padding-right: .3em; }
+.man-text { min-height: 0; overflow: auto; padding-right: .3em; -webkit-overflow-scrolling: touch; }
 .man-text h3 { margin: 0 0 .4em; font-size: 1.15em; letter-spacing: .2em; color: #e6f7f2; }
 .man-text .lead { margin: 0 0 .5em; color: #cfe9e2; }
 .man-text ol, .man-text ul { margin: 0 0 .6em; padding: 0; list-style: none; }
