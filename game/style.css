@@ -284,6 +284,7 @@ h3.sub { font-size: 1.05em; color: var(--teal); letter-spacing: .3em; margin: .9
 .detail .pic-col .pic.fake { animation: jitter 2.4s infinite; }
 .detail .pic-col .flip { font-family: var(--kai); font-size: .85em; letter-spacing: .15em; padding: .35em 1em; color: var(--teal); background: rgba(3, 17, 16, .7); border: 1px solid var(--teal-line); cursor: pointer; }
 .detail .pic-col .flip:hover { border-color: var(--teal); }
+.detail .pic-col .flip-lock { margin: 0; font-size: .8em; }
 .detail .pic-col .hint { margin: 0; color: var(--teal-dim); font-size: .75em; text-align: center; }
 .detail .info { flex: 1; line-height: 1.7; }
 .detail .role { color: var(--teal); margin: 0 0 .4em; letter-spacing: .2em; }
@@ -425,6 +426,8 @@ button.back { margin-top: 1em; font-size: .95em; padding: .3em 1em; color: var(-
 #fish.out { opacity: 0; transition: opacity .25s; }
 @keyframes fish-in { from { opacity: 0; } }
 #fish .fish-box { position: relative; width: 100%; height: 100%; }
+/* 手機長按按鈕不要選字、不要跳「拷貝／查詢」選單 */
+#fish, #fish *, #cups, #cups * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #fish canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 #fish .fish-info { position: absolute; left: 1.2em; top: 1em; padding: .3em .9em; border-radius: 1em; background: rgba(3, 17, 16, .66); color: var(--teal-dim); font-size: .85em; letter-spacing: .08em; pointer-events: none; }
 #fish .fish-info b { color: var(--teal); }

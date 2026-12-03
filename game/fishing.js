@@ -119,6 +119,7 @@ function play(opts) { return new Promise(resolve => {
     el.addEventListener("pointerdown", e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} down(); });
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     el.addEventListener("contextmenu", e => e.preventDefault());       // 手機長按不要跳選單
+    el.addEventListener("touchstart", e => e.preventDefault(), { passive: false });   // iOS：長按不選字
   });
   let actTx = "";
   const actLabel = () => {

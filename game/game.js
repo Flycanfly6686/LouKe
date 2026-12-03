@@ -387,7 +387,9 @@
     p.returnNight = night; p.returnFake = fake;
   }
   // 人物欄用：記下哪一天、為什麼離開或死亡
-  function markEnd(p, why) { if (p) { p.endNight = G.night; p.endWhy = why || ""; } }
+  function markEnd(p, why) { if (p) { p.endNight = G.night; p.endWhy = why || ""; if (p.status === "dead") noteUnmask(p); } }
+  // 圖鑑：識破過（或死後現形過）的畫皮，詳細頁才能切換看畫皮的模樣
+  function noteUnmask(p) { if (p && p.fake && S.people[p.id] && S.people[p.id].kind !== "passer") codexMark("unmasked", p.id); }
   function leaveInn(p, how, why) {
     if (!p) return;
     p.status = "gone"; p.leftHow = how; markEnd(p, why);
@@ -2667,7 +2669,7 @@
 
   // ---------- 跨局圖鑑（存在瀏覽器裡） ----------
   function codexGet() {
-    const empty = { met: {}, secrets: {}, endings: {}, titles: {}, lex: {} };
+    const empty = { met: {}, secrets: {}, endings: {}, titles: {}, lex: {}, unmasked: {} };
     try { return Object.assign(empty, JSON.parse(localStorage.getItem("louke_codex") || "{}")); }
     catch (e) { return empty; }
   }
@@ -2862,10 +2864,11 @@
     // 詳細頁用原本的青色立繪（彩色只在圖鑑列表的卡片上）；下面的按鈕切換成畫皮的模樣
     const human = `fig_${id}.png`;
     openPanel(d.fullName || d.name, `<div class="detail"><div class="pic-col"><div class="pic" style="background-image:url(assets/${human})"></div>
-      <button class="flip" data-flip>看畫皮的模樣</button></div><div class="info"><p class="role">${pr.role || ""}</p><p>${pr.bio || ""}</p>${secret}</div></div>
+      ${c.unmasked[id] ? `<button class="flip" data-flip>看畫皮的模樣</button>` : `<p class="journal-note flip-lock">（還沒識破過${d.name}的畫皮）</p>`}</div><div class="info"><p class="role">${pr.role || ""}</p><p>${pr.bio || ""}</p>${secret}</div></div>
       <button class="back" data-back>← 返回圖鑑</button>`, b => {
       b.querySelector("[data-back]").addEventListener("click", () => openCodex("people"));
       const pic = b.querySelector(".detail .pic"), flip = b.querySelector("[data-flip]");
+      if (!flip) return;
       let fake = false;
       // 人和畫皮的圖寬度不一樣（例如郎中背的藥箱）：兩張用同一個縮放，切換時人物大小才不會跳
       const ims = [human, `fig_${id}_fake.png`].map(f => { const im = new Image(); im.src = `assets/${f}`; return im; });
@@ -3477,7 +3480,7 @@
     await afterAction(p);
   }
   async function exposeMaster(p) {
-    G.masterExposed = true; p.known = true;
+    G.masterExposed = true; p.known = true; noteUnmask(p);
     const alive = p.status === "in" || p.status === "locked";
     if (alive) syncDread(true);                          // 現形但還活著：緊張配樂
     // 殺死的剛好是門主：講清楚；用指認揭穿、還活著：門主現形了
@@ -3488,7 +3491,7 @@
   // 有行兇證據：當面拆穿，效果同硃砂符，但不花道具
   async function confront(p) {
     spend(); setActions([]);
-    p.known = true; SFX.reveal(); syncDread(true);
+    p.known = true; noteUnmask(p); SFX.reveal(); syncDread(true);
     await say("", fill(S.plot.confront, p), true);
     await knownTaunt(p);
     await witnessReact(p, "reveal");
@@ -3497,7 +3500,7 @@
 
   async function talisman(p) {
     spend(); G.items.talisman--; setActions([]);
-    if (p.fake) { p.known = true; SFX.reveal(); syncDread(true); await say("", fill(S.dispose.talismanFake, p), true); await knownTaunt(p); await witnessReact(p, "reveal"); }
+    if (p.fake) { p.known = true; noteUnmask(p); SFX.reveal(); syncDread(true); await say("", fill(S.dispose.talismanFake, p), true); await knownTaunt(p); await witnessReact(p, "reveal"); }
     else { affect(p, -2); await say("", fill(S.dispose.talismanReal, p), true); }
     await afterAction(p);
   }
