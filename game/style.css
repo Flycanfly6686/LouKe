@@ -171,6 +171,8 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #figures { position: absolute; inset: 0; pointer-events: none; }
 #figures .fig { position: absolute; bottom: 0; transform: translateX(-50%); pointer-events: auto; cursor: pointer; transition: filter .25s; }
 #figures .fig img { display: block; height: 100%; width: auto; }
+/* 戀人：疊在立繪上的彩色＋紅暈（透明度由情意決定） */
+#figures .fig img.warm { position: absolute; left: 0; top: 0; pointer-events: none; }
 #figures .fig .tag { position: absolute; top: -1.6em; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .9em; color: var(--teal); text-shadow: 0 0 .4em #000, 0 0 .8em #000; }
 #figures .fig:hover { filter: drop-shadow(0 0 .6em rgba(143, 232, 210, .6)); }
 #figures .fig.sel { filter: drop-shadow(0 0 .9em rgba(143, 232, 210, .9)) brightness(1.15); }

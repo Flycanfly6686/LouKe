@@ -3,7 +3,7 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
-  const VERSION = "v0.9.6";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const VERSION = "v0.9.7";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
   const COPYRIGHT = "© 2026 FLY";
   $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");
@@ -1760,6 +1760,10 @@
   }
   new MutationObserver(() => syncDread()).observe($("figures"), { childList: true });
   const dayOpen = () => G && G.phase === "day" && !G.closing;   // 白天、而且還沒開始入夜
+  // 戀人立繪：疊一層彩色＋臉頰紅暈（tools/make_love_figs.py 做的 fig_<id>_love.png）；情意越高越明顯，滿了是七成彩色
+  //  被換成畫皮的戀人一樣有（不洩漏）；已經現形的不加
+  const loveImg = p => G.lovers.includes(p.id) && isTarget(p) && !p.known && loveOf(p) > 0
+    ? `<img class="warm" src="assets/fig_${p.id}_love.png" alt="" style="opacity:${(0.7 * loveOf(p) / LOVE_MAX).toFixed(2)}">` : "";
   function renderFigures() {
     const box = $("figures");
     box.innerHTML = "";
@@ -1789,7 +1793,7 @@
       d.style.height = h + "%";
       d.style.left = ((i + 1) / (n + 1)) * 100 + "%";
       const ev = p.evidence && !p.known && p.status === "in" ? `（${S.plot.evidenceTag}）` : "";
-      d.innerHTML = `<img src="assets/${p.known ? `fig_${artOf(p.id)}_fake.png` : `fig_${artOf(p.id)}.png`}" alt=""><span class="tag">${name(p)}${p.known ? "（畫皮）" : ""}${p.hurt ? `（${S.crowd.tag[p.hurt.type]}）` : ""}${ev}${p.status === "locked" ? "（關押中）" : ""}</span>`;
+      d.innerHTML = `<img src="assets/${p.known ? `fig_${artOf(p.id)}_fake.png` : `fig_${artOf(p.id)}.png`}" alt="">${loveImg(p)}<span class="tag">${name(p)}${p.known ? "（畫皮）" : ""}${p.hurt ? `（${S.crowd.tag[p.hurt.type]}）` : ""}${ev}${p.status === "locked" ? "（關押中）" : ""}</span>`;
       d.addEventListener("click", e => { e.stopPropagation(); if (!busy()) selectPerson(p); });
       box.appendChild(d);
     });
@@ -1853,7 +1857,7 @@
     awayAt(G.townAt).forEach((p, i) => {                // 出門的客人
       const f = document.createElement("div");
       f.className = "fig"; f.style.height = "66%"; f.style.left = [22, 78, 10, 90][i % 4] + "%";
-      f.innerHTML = `<img src="assets/fig_${artOf(p.id)}.png" alt=""><span class="tag">${name(p)}</span>`;
+      f.innerHTML = `<img src="assets/fig_${artOf(p.id)}.png" alt="">${loveImg(p)}<span class="tag">${name(p)}</span>`;
       f.addEventListener("click", e => { e.stopPropagation(); if (!busy()) townGuest(p); });
       box.appendChild(f);
     });
@@ -2859,7 +2863,8 @@
       }).join("");
       const clues = G.clues.map(c => `<p>・${c}</p>`).join("");
       const past = S.past.slice(0, G.memory).map(c => `<p>${c.replace(/\n/g, "<br>")}</p>`).join("");
-      const lover = G.lovers.length ? `<p>你和${G.lovers.map(nm).join("、")}，心意相通。</p>` : "";
+      const loverTag = id => { const q = P(id), st = q && q.status; return st === "dead" || st === "murdered" ? "（已故）" : st === "in" || st === "locked" ? "" : "（已離開）"; };
+      const lover = G.lovers.length ? `<p>你和${G.lovers.map(id => nm(id) + loverTag(id)).join("、")}，心意相通。</p>` : "";
       const accuseHint = G.clues.length >= 2 && !G.masterExposed ? "<p class='hint'>有把握的話，可以在「處置」裡指認門主。</p>" : "";
       body = `<h3 class="sub">託付</h3><div class="shop">${qrows || "<p>還沒有人託付你什麼。和客人多聊聊、奉杯茶吧。</p>"}</div>
         <h3 class="sub">門　主</h3><div class="journal">${clues || "<p>無面門的頭領，藏在某個人的皮裡。完成客人的託付、或釘死畫皮時，會得到線索。</p>"}${accuseHint}${G.masterExposed ? "<p>門主已經現形。</p>" : ""}</div>
