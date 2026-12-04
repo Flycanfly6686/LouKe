@@ -1371,6 +1371,7 @@
       if (tr && tr.grave && tr.layer === 2 && !(q && q.status === "in" && !q.fake)) { await say("", TR().selfThird, true); await truthLayer3(); } }
     await dayEvent();
     if (G.phase !== "day") return;
+    if (pactOpen() && !G.pactHinted) { G.pactHinted = true; await say("", RM().pact.hint, true); }
     const gone = pickAway();
     if (gone.length) await say("", S.outing.announce.replace("{l}", gone.map(name).join("、")), true);
     makePhantom();
@@ -2544,7 +2545,7 @@
   // 情意上升；跨過 3、5 時觸發戀愛事件
   async function loveUp(p, n) {
     const before = loveOf(p);
-    p.love = Math.min(LOVE_MAX, before + n);                         // 情意上限 5
+    p.love = Math.min(G.pact && !isPact(p) ? RM().flirtAt - 1 : LOVE_MAX, before + n);   // 情意上限 5（後宮談好後，其他人最多 2）
     if (p.love <= before) return;
     let el = $("toast");
     if (!el) { el = document.createElement("div"); el.id = "toast"; stage.appendChild(el); }
@@ -2586,8 +2587,9 @@
     const talked = (G.talkDay || {})[p.id] === G.night;              // 談心：每人每天一次
     if (p.affection >= R_.talkNeed) list.push({ label: talked ? R_.talkDone : `${R_.talkLabel}${cost}`, cls: "love", disabled: needAp || talked, fn: () => talkTo(p) });
     const flirted = (G.flirtDay || {})[p.id] === G.night;           // 曖昧：每人每天一次
-    if (loveOf(p) >= R_.flirtAt) list.push({ label: flirted ? R_.flirtDone : `${R_.flirtLabel}${cost}`, cls: "love", disabled: needAp || flirted, fn: () => flirt(p) });
-    if (loveOf(p) >= R_.confessAt && !G.lovers.includes(p.id)) list.push({ label: R_.confessLabel, cls: "love", disabled: noAp, fn: () => confess(p) });
+    const closed = G.pact && !isPact(p);                             // 後宮談好了：不能再加人
+    if (loveOf(p) >= R_.flirtAt && !closed) list.push({ label: flirted ? R_.flirtDone : `${R_.flirtLabel}${cost}`, cls: "love", disabled: needAp || flirted, fn: () => flirt(p) });
+    if (loveOf(p) >= R_.confessAt && !G.lovers.includes(p.id) && !closed) list.push({ label: R_.confessLabel, cls: "love", disabled: noAp, fn: () => confess(p) });
     return list;
   }
   async function takeGift(p) {
@@ -2641,10 +2643,46 @@
     if (await jealousy(p) === "end") return;
     await afterAction(p);
   }
+  // ---------- 後宮計畫：第 9 晚過後，在大廳召集戀人（只有一次） ----------
+  const PK = () => RM().pact;
+  const pactLovers = () => G.lovers.map(P).filter(q => q && isTarget(q) && !q.known && (q.status === "in" || q.status === "locked"));   // 已經現形的畫皮不算
+  // 基本條件（決定按鈕和早上的提示出不出現）：還沒談過、第 9 晚過後、兩位以上戀人、情意都滿
+  function pactOpen() {
+    if (G.pact || G.night < PK().fromNight) return false;
+    const ls = pactLovers();
+    return ls.length >= 2 && ls.every(q => loveOf(q) >= LOVE_MAX);
+  }
+  // 按下去時才檢查：還有沒交代的人（情意 3 以上、還不是戀人）、有戀人不在樓裡
+  function pactBlock() {
+    const owe = active().find(q => isTarget(q) && !G.lovers.includes(q.id) && loveOf(q) >= RM().flirtAt);
+    if (owe) return PK().block.replace(/\{n\}/g, name(owe));
+    const gone = pactLovers().find(q => q.status !== "in" || q.away || q.hurt || q.hiding);
+    if (gone) return PK().away.replace(/\{n\}/g, name(gone));
+    return null;
+  }
+  const isPact = p => !!(G.pact && p && G.pact.includes(p.id));
+  async function pactMeeting() {
+    const why = pactBlock();
+    if (why) { await say("", why, true); return showLocation(); }
+    spend(); setActions([]);
+    const ls = pactLovers();
+    ls.forEach(q => { q.loc = "hall"; });
+    renderFigures();
+    await say("", PK().open.replace("{w}", ls.map(name).join("、")), true);
+    await say("", PK().speech, true);
+    for (const q of ls) await say(name(q), (q.fake ? PK().fakeLines : PK().lines)[q.id], true);
+    await say("", PK().close, true);
+    G.pact = ls.map(q => q.id);
+    // 其他可戀愛的人：情意最多 2（追不到、也不會吃醋）
+    active().filter(q => isTarget(q) && !isPact(q)).forEach(q => { q.love = Math.min(loveOf(q), RM().flirtAt - 1); });
+    await showLocation();
+  }
+
   // 在情意 3 以上的人（或戀人）面前，跟別人曖昧或表白：當場對質
   // 回傳 "end"＝流程已經結束（被殺）；"clash"＝吵過了；false＝沒人看見
   async function jealousy(p) {
     const R_ = RM(), C = R_.clash;
+    if (G.pact) return false;                                       // 後宮談好了：不會再有人吵（其他人情意最多 2）
     const seen = active().filter(b => b !== p && b.loc === G.loc && isTarget(b) && !b.known && !b.hurt && (loveOf(b) >= R_.flirtAt || G.lovers.includes(b.id)));
     if (!seen.length) return false;
     const all = [...seen, p];                                       // 吵架的人：撞見的人＋你剛才曖昧的那位
@@ -3044,6 +3082,7 @@
       const tonight = G.plot.killNight === G.night + 1;
       list.push({ label: fillPlot(tonight ? S.plot.guardLabel : S.plot.guardWait), cls: "danger", disabled: !tonight, fn: guardRoom });
     }
+    if (G.loc === "hall" && pactOpen()) list.push({ label: RM().pact.label, cls: "love", disabled: noAp, fn: pactMeeting });
     if (G.loc === "hall" && G.night >= 2 && G.assemblyDay !== G.night && active().length >= 3)
       list.push({ label: "召集議事（1 行動）", disabled: noAp, fn: () => assembly(false) });
     list.push(...questButtons("loc:" + G.loc));
@@ -4080,7 +4119,7 @@
     $("result").classList.toggle("art", !!art);
     $("result-title").textContent = v.title;
     $("result-title").className = v.bad ? "bad" : "";
-    $("result-desc").textContent = v.desc.replace(/\{l\}/g, G.lover ? S.people[G.lover].name : "").replace(/\{k\}/g, G.killer ? S.people[G.killer].name : "");
+    $("result-desc").textContent = (key === "shuraAll" && G.pact ? v.desc + "\n" + RM().pact.ending : v.desc).replace(/\{l\}/g, G.lover ? S.people[G.lover].name : "").replace(/\{k\}/g, G.killer ? S.people[G.killer].name : "");
     const st = { in: "在樓裡", locked: "關在柴房", dead: "死了", gone: "離開了", refused: "被拒於門外", out: "沒有來", murdered: "被畫皮殺害" };
 
     // 後日談：相關的人都活著、是真人，而且做過對應的選擇
