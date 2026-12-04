@@ -1187,7 +1187,8 @@
     });
     // 阿福追啞姑：每兩夜前進一步
     const af = P("afu"), yg = P("yagu"), AC = S.afuCourt;
-    if (G.lovers.includes("yagu") && af && af.status === "in" && !af.fake) {
+    dropYaguLover();
+    if (G.lovers.includes("yagu") && af && af.status === "in" && !af.fake && !G.flags.afuYagu) {
       af.leftReason = "special"; leaveInn(af, "left", "啞姑選了你，黯然離開"); lines.push(AC.lost);
     } else if (af && yg && af.status === "in" && yg.status === "in" && !af.fake && !yg.fake && !G.flags.afuYagu && !G.lovers.includes("yagu") && AC.nights.includes(G.night)) {
       G.afuCourt = (G.afuCourt || 0) + 1;
@@ -1895,7 +1896,7 @@
       { label: talked ? O.chatDone : O.chatLabel, disabled: talked, fn: async () => {
         setActions([]); (G.townTalk = G.townTalk || {})[p.id] = G.night; (G.outRest = G.outRest || {})[p.id] = G.night + (O.restDays || 3);
         if (p.awayFake) { SFX.jolt(); G.sanity -= 3; note(p, O.fakeNote, 2); await say("", O.fakeLine.replace(/\{n\}/g, name(p)), true); }
-        else { dailyAffect(p, 1); await say(name(p), O.lines[p.id] || "……", true); }
+        else { dailyAffect(p, 1); await say(name(p), moodLine(p, "town") || O.lines[p.id] || "……", true); }
         townGuest(p);
       } },
       ...(sp ? [{ label: sp.label, cls: "quest", fn: () => townSpecial(p, sp) }] : []),
@@ -2520,9 +2521,13 @@
     const live = G.lovers.map(P).filter(q => q && isIn(q)).sort((a, b) => loveOf(b) - loveOf(a));
     G.lover = live.length ? live[0].id : (G.lovers[0] || null);
   }
+  // 啞姑跟阿福在一起了：不再是掌櫃的戀人（舊存檔可能兩邊都成立）
+  function dropYaguLover() {
+    if (G.flags && G.flags.afuYagu && G.lovers.includes("yagu")) { G.lovers = G.lovers.filter(x => x !== "yagu"); refreshLover(); }
+  }
   function addLover(id) {
     if (!G.lovers.includes(id)) { G.lovers.push(id); (G.giftDay = G.giftDay || {})[id] = G.night; }   // 禮物從隔天開始
-    const q = P(id); q.love = Math.max(loveOf(q), RM().confessAt);
+    const q = P(id); q.love = Math.max(loveOf(q), RM().confessAt); q.cold = false; q.softened = false;   // 成為戀人：冷戰結束
     refreshLover();
   }
   // 情意上升；跨過 3、5 時觸發戀愛事件
@@ -2599,7 +2604,7 @@
     if (p.fake) {
       await say(name(p), pick(R_.fakeTalk), true);
       if (Math.random() < 0.5) note(p, R_.fakeNote, 1.5);
-    } else await say(name(p), full ? freshPick("talkFull:" + p.id, R_.talkFull[p.id]) : R_.talk[p.id][Math.min(4, loveOf(p))], true);
+    } else await say(name(p), coldEx(p) ? pick(R_.clash.coldChat[p.id]) : full ? freshPick("talkFull:" + p.id, R_.talkFull[p.id]) : R_.talk[p.id][Math.min(4, loveOf(p))], true);
     if (!full) await loveUp(p, 1);
     await afterAction(p);
   }
@@ -3375,13 +3380,21 @@
     else { G.sel = null; await showLocation(); }   // 行動點用完時，showLocation 會接著入夜
   }
 
+  // 心情不好的真人：冷戰中的前戀人（情意還沒回到 3）、記恨你的人（好感是負的）。回傳要換掉的台詞，沒有就是 null
+  const coldEx = p => !p.fake && p.cold && isTarget(p) && loveOf(p) < RM().flirtAt;
+  function moodLine(p, kind) {
+    if (p.fake) return null;
+    if (coldEx(p) && kind !== "tea") return pick(RM().clash.coldChat[p.id]);   // 奉茶只看記不記恨
+    if (p.affection < 0) { const g = S.grudge, st = g.staff[p.id]; return pick((st && st[kind]) || g[kind]).replace(/\{n\}/g, name(p)); }
+    return null;
+  }
   async function chat(p, free) {
     if (free) (G.affDay.free = G.affDay.free || {})[p.id] = true; else spend();
     setActions([]);
     const d = S.people[p.id];
     // 真人照順序說新的話，說完了才重複；畫皮說的話混著專屬和共用台詞
     let line = p.fake ? pick([...(d.fakeChat || []), ...S.fakeChat])
-      : p.chatIdx < d.chat.length ? d.chat[p.chatIdx++] : pick(d.chat);
+      : moodLine(p, "chat") || (p.chatIdx < d.chat.length ? d.chat[p.chatIdx++] : pick(d.chat));
     // 特別台詞：樓裡有某人時才會說（例如錢婆婆認出婦人），每句只說一次
     const special = Object.entries(d.chatIf || {}).find(([who]) => {
       const o = G.people[who];
@@ -3389,7 +3402,7 @@
     });
     if (special && !p.fake) { line = special[1]; (p.saidIf = p.saidIf || []).push(special[0]); }
     if (G.plot && roomOf(p) === G.plot.room && !G.plot.victimTold && !p.fake && !isCulprit(p)) { line = S.plot.victimChat; G.plot.victimTold = true; }
-    if (G.lovers.length && !G.lovers.includes(p.id) && S.loverReact[p.id] && !p.fake && !p.loverReacted) { p.loverReacted = true; line = S.loverReact[p.id]; }
+    if (G.lovers.length && !G.lovers.includes(p.id) && S.loverReact[p.id] && !p.fake && !p.loverReacted && !moodLine(p, "chat")) { p.loverReacted = true; line = S.loverReact[p.id]; }
     // 戀人：活人說情話；被換掉的戀人會說些讓人發毛的話
     if (G.lovers.includes(p.id) && Math.random() < 0.6) line = p.fake ? pick(S.lover.fakeChat) : pick(S.lover.chat[p.id] || d.chat);
     // 啞姑：偶爾畫出樓裡「沒有臉」的人
@@ -3444,7 +3457,9 @@
     G.coins -= E.teaPrice; updateTopbar();
     const d = S.people[p.id];
     const drinks = !p.fake || Math.random() < 0.25;       // 畫皮偶爾也會勉強喝一口
-    if (p.id === S.mute.id) await say("", drinks ? S.mute.tea : S.mute.teaFake, true);
+    const sour = !p.fake && p.affection < 0 && moodLine(p, "tea");   // 記恨的人：冷淡地喝（畫皮照舊，不喝的破綻保留）
+    if (sour) await say("", sour, true);
+    else if (p.id === S.mute.id) await say("", drinks ? S.mute.tea : S.mute.teaFake, true);
     else await say("", fill(pick(drinks ? S.teaReal : S.teaFake), p), true);
     dailyAffect(p, 2);
     if (p.fake && p.affection >= 3 && !p.fakeSecretTold && S.fakeSecrets[p.id]) {
@@ -4326,6 +4341,7 @@
     });
     if (!G.lex) initLex();
     if (!G.lovers) G.lovers = G.lover ? [G.lover] : [];
+    dropYaguLover();
     G.items = { ...E.startItems, ...G.items };
     if (G.tells && G.tells.hand && !S.tells.hand.some(h => h.id === G.tells.hand.id)) G.tells.hand = pick(S.tells.hand);   // 舊存檔：已拿掉的手部破綻換一個
     G.truth = G.truth || { pts: [], layer: 1, relics: {}, told: {} };   // 舊存檔沒有主線進度
