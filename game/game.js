@@ -1762,8 +1762,15 @@
   const dayOpen = () => G && G.phase === "day" && !G.closing;   // 白天、而且還沒開始入夜
   // 戀人立繪：疊一層彩色＋臉頰紅暈（tools/make_love_figs.py 做的 fig_<id>_love.png）；情意越高越明顯，滿了是七成彩色
   //  被換成畫皮的戀人一樣有（不洩漏）；已經現形的不加
-  const loveImg = p => G.lovers.includes(p.id) && isTarget(p) && !p.known && loveOf(p) > 0
-    ? `<img class="warm" src="assets/fig_${p.id}_love.png" alt="" style="opacity:${(0.7 * loveOf(p) / LOVE_MAX).toFixed(2)}">` : "";
+  //  彩色的上限：全部五成（要個別調就在 LOVE_TINT 加）；紅暈是另一張小圖，位置＝佔立繪的 [左, 上, 寬]（%），由 make_love_figs.py 印出來
+  const LOVE_TINT = {};
+  const BLUSH_POS = { su: [31.9, 18.27, 32.26], shen: [39.81, 21.54, 25.08], yun: [35.43, 19.23, 22.57], ye: [35.43, 23.08, 28.0], yagu: [34.72, 18.08, 31.6] };
+  const loveImg = p => {
+    if (!(G.lovers.includes(p.id) && isTarget(p) && !p.known && loveOf(p) > 0)) return "";
+    const k = loveOf(p) / LOVE_MAX, b = BLUSH_POS[p.id];
+    return `<img class="warm" src="assets/fig_${p.id}_love.png" alt="" style="opacity:${((LOVE_TINT[p.id] || 0.5) * k).toFixed(2)}">`
+      + (b ? `<img class="blush" src="assets/fig_${p.id}_blush.png" alt="" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;opacity:${k.toFixed(2)}">` : "");
+  };
   function renderFigures() {
     const box = $("figures");
     box.innerHTML = "";
