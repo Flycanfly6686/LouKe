@@ -556,9 +556,13 @@
     line.className = "down"; line.textContent = "♡ " + S.affection.capped.replace("{n}", S.people[p.id].name);
     el.appendChild(line); setTimeout(() => line.remove(), 2600);
   }
+  // 好感範圍 −3～5（上限跟畫面上的五顆心一致；扣到負的就是記恨，最多記恨到 −3）
+  const AFF_MAX = 5, AFF_MIN = -3;
+  const clampAff = v => Math.max(AFF_MIN, Math.min(AFF_MAX, v || 0));
+  const addAff = (p, n) => { const b = clampAff(p.affection); p.affection = clampAff(b + n); return p.affection - b; };
   function affect(p, n) {
     if (!p || !n) return;
-    p.affection += n;
+    if (!addAff(p, n)) return;                                       // 已經滿了：不跳提示
     if (!p.met) return;
     const t = (n > 0 ? S.affection.up : S.affection.down).replace("{n}", S.people[p.id].name);
     let el = $("toast");
@@ -979,7 +983,7 @@
       p.status = "out"; p.returning = true; p.returnedNight = G.night; p.returnNight = null;
       p.lamp = false; p.salted = false; p.mirrored = false; p.sniffed = false; p.handAsked = false; p.asked = new Set();
       if (p.returnFake && !p.fake) { makeFake(p); p.replacedNight = G.night; }
-      if (p.leftHow === "refused" && !p.fake) p.affection -= 2;   // 還在門外，先不跳提示
+      if (p.leftHow === "refused" && !p.fake) addAff(p, -2);   // 還在門外，先不跳提示
     });
     if (cfg.minFakes && arrivals.filter(p => p.fake).length < cfg.minFakes && arrivals.length) makeFake(pick(arrivals));
     // 玩家看開場、告示的時候，先把門口要用的圖解碼好（接第一個客人才不會頓一下）
@@ -1861,7 +1865,8 @@
     const busy = new Set();
     const sc = S.scenes.find(s => ready(s) && s.who.every(w => P(w) && P(w).status === "in"));   // 今天要談事情的那兩人留在樓裡
     if (sc) sc.who.forEach(w => busy.add(w));
-    const pool = active().filter(p => O.places[p.id] && p.met && !p.hurt && !p.away && !p.hiding && !p.known && !busy.has(p.id));
+    const rest = G.outRest || {};                             // 在鎮上聊過的人，之後 3 天不出門
+    const pool = active().filter(p => O.places[p.id] && p.met && !p.hurt && !p.away && !p.hiding && !p.known && !busy.has(p.id) && !(rest[p.id] >= G.night));
     if (!pool.length || active().length < 4) return [];       // 樓裡人太少就不出門
     const n = Math.random() < 0.5 ? 1 : 2, chosen = [];
     const sp = pool.filter(p => O.special[p.id] && !(G.outSpecial || {})[p.id] && !p.fake);
@@ -1888,7 +1893,7 @@
     const sp = !p.fake && O.special[p.id] && !(G.outSpecial || {})[p.id] && O.places[p.id] === G.townAt ? O.special[p.id] : null;
     setActions([
       { label: talked ? O.chatDone : O.chatLabel, disabled: talked, fn: async () => {
-        setActions([]); (G.townTalk = G.townTalk || {})[p.id] = G.night;
+        setActions([]); (G.townTalk = G.townTalk || {})[p.id] = G.night; (G.outRest = G.outRest || {})[p.id] = G.night + (O.restDays || 3);
         if (p.awayFake) { SFX.jolt(); G.sanity -= 3; note(p, O.fakeNote, 2); await say("", O.fakeLine.replace(/\{n\}/g, name(p)), true); }
         else { dailyAffect(p, 1); await say(name(p), O.lines[p.id] || "……", true); }
         townGuest(p);
@@ -2479,7 +2484,7 @@
   async function questReward(q, st) {
     const QR = S.questReward, B = QR.base, X = QR.extra[q.id] || {}, C = (X.choice || {})[st.choice] || {};
     const owner = P(q.owner), parts = [];
-    if (owner && B.aff) { owner.affection += B.aff; parts.push(`${name(owner)}好感 +${B.aff}`); }
+    if (owner && B.aff) { addAff(owner, B.aff); parts.push(`${name(owner)}好感 +${B.aff}`); }
     const san = (B.sanity || 0) + (X.sanity || 0) + (C.sanity || 0);
     if (san) { G.sanity = Math.min(100, G.sanity + san); parts.push(`心神 +${san}`); }
     const coins = (X.coins || 0) + (C.coins || 0);
@@ -2504,8 +2509,11 @@
 
   // ---------- 戀愛 ----------
   const RM = () => S.romance;
-  const isTarget = p => p && RM().targets.includes(p.id);
-  const loveOf = p => (p && p.love) || 0;
+  // 啞姑跟阿福在一起之後，就不在戀愛系統裡了（不能追、不會吃醋、情意算 0）
+  const loveOff = p => p.id === "yagu" && G.flags && G.flags.afuYagu;
+  const isTarget = p => p && RM().targets.includes(p.id) && !loveOff(p);
+  const LOVE_MAX = 5;
+  const loveOf = p => (p && !loveOff(p) && Math.min(LOVE_MAX, p.love || 0)) || 0;
   const flowers = n => "❀".repeat(Math.min(5, Math.max(0, n))) + "·".repeat(5 - Math.min(5, Math.max(0, n)));
   // 主要戀人：還在樓裡、情意最高的那位（守夜、結局用）
   function refreshLover() {
@@ -2520,19 +2528,27 @@
   // 情意上升；跨過 3、5 時觸發戀愛事件
   async function loveUp(p, n) {
     const before = loveOf(p);
-    p.love = before + n;
+    p.love = Math.min(LOVE_MAX, before + n);                         // 情意上限 5
+    if (p.love <= before) return;
     let el = $("toast");
     if (!el) { el = document.createElement("div"); el.id = "toast"; stage.appendChild(el); }
     const line = document.createElement("div"); line.className = "up love";
     line.textContent = "❀ " + RM().up.replace("{n}", name(p)); el.appendChild(line); setTimeout(() => line.remove(), 2600);
     const ev = RM().events[p.id] || [];
+    // 戀愛事件每段只播一次（被安撫扣分、冷戰後再追回來都不重播）
+    const seen = p.loveEv = p.loveEv || {};
+    if (before >= RM().flirtAt) seen[0] = true;                     // 舊存檔：已經過了 3
     const play = async idx => {
-      if (!ev[idx]) return;
+      if (!ev[idx] || seen[idx]) return;
+      seen[idx] = true;
       if (p.fake) await playLines([ev[idx][0], ["", S.fakeTwist]], { f: name(p) });
       else await playLines(ev[idx], { h: housemates(p) });
     };
-    if (before < RM().flirtAt && p.love >= RM().flirtAt) await play(0);
-    if (before < RM().confessAt && p.love >= RM().confessAt) await play(1);
+    if (before < RM().flirtAt && p.love >= RM().flirtAt) {
+      if (p.cold && !p.softened) { p.softened = true; await say(name(p), RM().clash.soften[p.id], true); }   // 冷戰後：先軟化
+      else if (!p.cold) await play(0);
+    }
+    if (before < RM().confessAt && p.love >= RM().confessAt && !p.cold) await play(1);
   }
   // 啞姑畫的「一家人」：只畫現在還在樓裡的人（夥計優先），最多三個
   function housemates(p) {
@@ -2593,43 +2609,63 @@
     setActions([]);
     (G.flirtDay = G.flirtDay || {})[p.id] = G.night;
     await say("", p.fake ? R_.fakeFlirt.replace(/\{n\}/g, name(p)) : freshPick("flirt:" + p.id, R_.flirt[p.id]), true);
-    if (await jealousy(p)) return;
+    const j = await jealousy(p);
+    if (j === "end") return;
+    if (j === "clash") return afterAction(p);                       // 吵完了：這次曖昧不加情意
     affect(p, RM().flirtAff || 1);                                  // 曖昧也加好感（不算在閒聊、奉茶的每日上限裡）
     if (!full) await loveUp(p, 1);
     await afterAction(p);
   }
   async function confess(p) {
     spend(); setActions([]);
-    await playLines(RM().confess[p.id]);
+    await playLines(p.cold ? RM().clash.forgive[p.id] : RM().confess[p.id]);   // 冷戰後再表白：說原諒的話
     if (p.fake) await say("", S.fakeTwist.replace(/\{f\}/g, name(p)), true);
+    p.cold = false; p.softened = false;
     addLover(p.id);
-    if (await jealousy(p)) return;
+    if (await jealousy(p) === "end") return;
     await afterAction(p);
   }
-  // 在情意 3 以上的人面前，跟別人曖昧或表白：被發現了
-  // 回傳 true 表示流程已經結束（昏睡、被殺）
+  // 在情意 3 以上的人（或戀人）面前，跟別人曖昧或表白：當場對質
+  // 回傳 "end"＝流程已經結束（被殺）；"clash"＝吵過了；false＝沒人看見
   async function jealousy(p) {
-    const R_ = RM();
-    const seen = active().filter(b => b !== p && b.loc === G.loc && isTarget(b) && (loveOf(b) >= R_.flirtAt || G.lovers.includes(b.id)));
-    for (const b of seen) {
-      if (b.fake) { await say("", R_.fakeCaught.replace(/\{n\}/g, name(b)), true); note(b, "看見你跟別人親近，一點也不在乎", 2); continue; }
-      SFX.sting();
-      await say(name(b), R_.caught[b.id], true);
-      const r = Math.random();
-      G.lovers = G.lovers.filter(x => x !== b.id); b.love = 0; refreshLover();
-      if (r < 0.5) { await say("", R_.jealousLeave.replace(/\{n\}/g, name(b)), true); leaveInn(b, "left", "吃醋離開"); continue; }
-      if (r < 0.8) {
-        await say("", R_.jealousDrug.replace(/\{n\}/g, name(b)), true);
-        G.sleepUntil = G.night + 2;
-        endDay(true);
-        return true;
+    const R_ = RM(), C = R_.clash;
+    const seen = active().filter(b => b !== p && b.loc === G.loc && isTarget(b) && !b.known && !b.hurt && (loveOf(b) >= R_.flirtAt || G.lovers.includes(b.id)));
+    if (!seen.length) return false;
+    const all = [...seen, p];                                       // 吵架的人：撞見的人＋你剛才曖昧的那位
+    SFX.sting();
+    for (const b of seen) await say("", R_.caught[b.id], true);     // 撞見（畫皮也用本人的樣子）
+    await say("", C.open.replace("{w}", seen.map(name).join("、")), true);
+    for (const b of all) await say(name(b), (b.fake ? C.fakeArgue : C.argue)[b.id], true);
+    const pickd = await choose(C.ask, [...all.map(b => ({ label: C.support.replace("{n}", name(b)), value: b, cls: "love" })), { label: C.soothe, value: null }]);
+    if (pickd) {
+      await say(name(pickd), C.chosen[pickd.id], true);
+      const exes = [];
+      for (const b of all) {
+        if (b === pickd) continue;
+        await say(name(b), C.scorned[b.id], true);
+        if (b.fake) continue;                                       // 畫皮的情意不會真的變
+        if (G.lovers.includes(b.id)) exes.push(b);
+        G.lovers = G.lovers.filter(x => x !== b.id); b.love = 0; b.cold = true; b.softened = false;
       }
-      G.killer = b.id;
-      await say("", R_.jealousKill.replace(/\{n\}/g, name(b)), true);
-      ending("jealous");
-      return true;
+      refreshLover();
+      // 被冷落的戀人：各自擲骰（心冷／離開／持刀）
+      for (const b of exes) {
+        const r = Math.random();
+        if (r < C.leaveAt) continue;
+        if (r < C.killAt) { await say("", R_.jealousLeave.replace(/\{n\}/g, name(b)), true); leaveInn(b, "left", "吃醋離開"); continue; }
+        G.killer = b.id;
+        await say("", R_.jealousKill.replace(/\{n\}/g, name(b)), true);
+        ending("jealous");
+        return "end";
+      }
+    } else {
+      for (const b of all) {
+        if (!b.fake) b.love = Math.max(0, loveOf(b) - (1 + Math.floor(Math.random() * 4)));   // 每人各扣 1～4
+        await say(name(b), C.soothed[b.id], true);
+      }
+      refreshLover();
     }
-    return false;
+    return "clash";
   }
 
   // ---------- 角色的特殊玩法 ----------
@@ -2762,7 +2798,7 @@
       <div class="nm">${S.people[id].name}</div><div class="what">${pr.role || ""}</div>${extra}</div>`;
   }
   const hearts = a => {
-    if (a < 0) return "（記恨你）";
+    if (a < 0) return "💔".repeat(Math.min(3, -a));                 // 記恨：一點一顆裂開的心（最多 −3）
     const n = Math.min(5, Math.max(0, a));
     return "♥".repeat(n) + "♡".repeat(5 - n);
   };
@@ -3821,7 +3857,7 @@
       if (free.length) {
         told++;
         await say("晚飯", KR.free.replace(/\{n\}/g, free.map(name).join("、")), true);
-        active().filter(p => !p.known).forEach(p => { p.affection -= 1; });
+        active().filter(p => !p.known).forEach(p => { addAff(p, -1); });
       }
       // 今天完成的託付：飯桌上的後續
       for (const q of S.quests) {
@@ -3882,7 +3918,7 @@
       const yes = await choose(D.wineAsk, [{ label: D.wineLabel.replace("{c}", E.winePrice), value: true }, { label: D.wineNo, value: false }], "晚飯");
       if (yes) {
         G.coins -= E.winePrice; updateTopbar();
-        here.forEach(p => { p.affection += 1; });
+        here.forEach(p => { addAff(p, 1); });
         await say("晚飯", D.wine, true);
       }
     }
@@ -3988,11 +4024,12 @@
     }
     const lover = G.lover && P(G.lover);
     if (G.masterExposed && G.memory >= S.past.length) return ending("faceless");
-    // 好幾位戀人都還在：修羅場
-    const lovers = G.lovers.map(P).filter(q => q && isIn(q) && !q.fake).sort((a, b) => loveOf(b) - loveOf(a));
+    // 好幾位戀人都還在：情意滿的有兩位以上＝後宮（沒滿的離開）；只有一位滿＝留下她；都沒滿＝一拍兩散
+    const lovers = G.lovers.map(P).filter(q => q && isTarget(q) && isIn(q) && !q.fake);
     if (lovers.length >= 2) {
-      if (loveOf(lovers[0]) - loveOf(lovers[1]) >= 2) { G.lover = lovers[0].id; G.shura = "one"; return ending("shuraOne"); }
-      if (lovers.every(q => loveOf(q) >= RM().confessAt)) { G.shura = "all"; return ending("shuraAll"); }
+      const full = lovers.filter(q => loveOf(q) >= RM().confessAt);
+      if (full.length >= 2) { G.shura = "all"; return ending("shuraAll"); }
+      if (full.length === 1) { G.lover = full[0].id; G.shura = "one"; return ending("shuraOne"); }
       G.shura = "none"; return ending("shuraNone");
     }
     if (lover && !lover.fake && isIn(lover)) return ending("returning");

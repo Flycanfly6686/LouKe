@@ -49,6 +49,7 @@ async function start() {
   localStorage.clear();
   localStorage.setItem("louke_guide", "seen"); localStorage.setItem("louke_coach", "off"); localStorage.setItem("louke_maphint", "on");
   await Wt(400); $("btn-start").click(); await Wt(400); if (!hidden("confirm")) $("confirm-yes").click();
+  await Wt(400); if (!hidden("panel-modal")) $("btn-panel-close").click();   // 開新遊戲都會先跳遊戲介紹
   await Wt(1500);
 }
 async function toDay(stopAt) {
