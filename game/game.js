@@ -3,7 +3,7 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
-  const VERSION = "v0.9.8";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const VERSION = "v0.9.9";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
   const COPYRIGHT = "© 2026 FLY";
   $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");
@@ -36,6 +36,26 @@
   const warmImages = files => {
     warmed = files.map(f => { const im = new Image(); im.src = "assets/" + f; if (im.decode) im.decode().catch(() => {}); return im; });
   };
+  // 常駐解碼：樓裡的人的立繪（戀人的彩色、紅暈，識破後的畫皮模樣）和客棧各處的背景，一張一張趁空檔解碼好
+  //  手機第一次顯示一張圖要先解碼，一次來好幾張就會頓住；先解好、留著參照，之後換場景、有人走進來都不用等
+  //  只放「會一直用到」的圖（立繪很小，背景 9 張），門口街景那種一次性的大圖用上面的 warmImages
+  const kept = new Map(), keepQ = [];
+  let keeping = false;
+  const whenIdle = r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 40);
+  function keepDecoded(files) {
+    files.forEach(f => { if (!kept.has(f) && !keepQ.includes(f)) keepQ.push(f); });
+    if (keeping || !keepQ.length) return;
+    keeping = true;
+    (async () => {
+      while (keepQ.length) {
+        await new Promise(whenIdle);
+        const f = keepQ.shift(), im = new Image();
+        im.src = "assets/" + f; kept.set(f, im);
+        try { if (im.decode) await im.decode(); } catch (e) {}
+      }
+      keeping = false;
+    })();
+  }
   // 換場景時順便換背景聲：街上、後院、柴房有雨聲；其他室內白天放戲曲；深夜、噩夢只剩底噪
   const OUTDOOR = /^(street_|hands_|loc_yard|loc_woodshed|town_)/;
   let curScene = "";
@@ -1820,6 +1840,19 @@
     return `<img class="warm" src="assets/fig_${p.id}_love.png" alt="" style="opacity:${((LOVE_TINT[p.id] || 0.5) * k).toFixed(2)}">`
       + (b ? `<img class="blush" src="assets/fig_${p.id}_blush.png" alt="" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;opacity:${k.toFixed(2)}">` : "");
   };
+  // 樓裡的人會用到的立繪＋客棧各處背景，排進常駐解碼（解過的會跳過）
+  function warmInn() {
+    if (!G || !G.people) return;
+    const fs = [];
+    Object.values(G.people).forEach(p => {
+      if (!isIn(p)) return;
+      fs.push(`fig_${artOf(p.id)}.png`);
+      if (p.known) fs.push(`fig_${artOf(p.id)}_fake.png`);
+      if (loveImg(p)) { fs.push(`fig_${p.id}_love.png`); if (BLUSH_POS[p.id]) fs.push(`fig_${p.id}_blush.png`); }
+    });
+    Object.keys(A.locations).forEach(l => fs.push(`loc_${l}.jpg`));
+    keepDecoded(fs);
+  }
   function renderFigures() {
     const box = $("figures");
     box.innerHTML = "";
@@ -3283,6 +3316,7 @@
     if (!waiter) clearMarks();
     ensureScene(`loc_${G.loc}.jpg`);
     const here = renderFigures();
+    warmInn();
     const L = S.locations[G.loc];
     setActions(dayActions(), true);
     coach("day");
