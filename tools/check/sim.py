@@ -6,7 +6,7 @@
     python tools/check/sim.py 10 A,B old   # 第 3、7 天改讀「拿掉新欄位的舊存檔」再繼續玩，測讀檔相容
     環境變數 PAR=8 可以改同時開幾個瀏覽器
 
-改版後跑一次：[ERR]（程式錯誤）、[STUCK]（卡住）、「沒替換掉的符號」都應該是 0。
+改版後跑一次：[ERR]（程式錯誤）、[STUCK]（卡住）、[E]（台詞錯誤）應該是 0；[W] 是台詞可疑的地方，要逐條看。
 """
 import os, sys, json, re, queue, collections
 from concurrent.futures import ThreadPoolExecutor
@@ -36,15 +36,16 @@ def one(job):
     return strat, k, res, lines, (last[-1][8:] if last else "-")
 
 
-rows, problems, unfinished = [], collections.Counter(), []
+rows, problems, unfinished, allq = [], collections.Counter(), [], []
 jobs = [(s, k) for s in STRATS for k in range(N)]
 with ThreadPoolExecutor(PAR) as ex:
     for strat, k, res, lines, last in ex.map(one, jobs):
         if res: rows.append(res)
         else: unfinished.append(f"{strat}{k}（停在第 {last}）")
         for l in lines:
-            if l.startswith(("[ERR]", "[STUCK]")) or "沒替換掉的符號" in l or "死掉的人在說話" in l:
+            if l.startswith(("[ERR]", "[STUCK]", "[E]", "[W]")):
                 problems[re.sub(r"\| N\d+.*?\|", "|", l)[:160]] += 1
+            if l.startswith(("[ERR]", "[STUCK]", "[E]", "[W]", "[I]")): allq.append(f"{strat}{k} {l}")
         print(f"\r{len(rows) + len(unfinished)}/{len(jobs)}", end="", flush=True)
 print()
 
@@ -66,3 +67,5 @@ print("\n== 問題")
 if not problems and not unfinished: print("  沒有")
 for k, v in problems.most_common(30): print(f"  ×{v} {k}")
 if unfinished: print("  沒跑完：" + "、".join(unfinished))
+open(os.path.join(B.OUT, "sim_issues.txt"), "w", encoding="utf8").write("\n".join(allq))
+print(f"  （全部 {len(allq)} 筆，含 [I] 參考訊息，存在 tools/check/_out/sim_issues.txt）")

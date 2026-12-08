@@ -30,7 +30,7 @@
   // ---------- 記錄＋檢查每一句 ----------
   const tag = () => { const G = D(); if (!G) return "標題"; return `N${G.night} ${G.phase}${G.out ? " 鎮上:" + (G.townAt || "地圖") : " " + G.loc}`; };
   const nameOf = id => (ST.people[id] || {}).name;
-  const pastRe = /釘|塌|臉皮|燒|火光|不在了的|死|屍|埋|墳|殺|走了|不在了|那天|以前|記得|當年|魂|亡|葬|祭|靈|牌位|遺|生前|那時|從前|回來|叩門|門外/;
+  const pastRe = /釘|塌|臉皮|燒|火光|不在了的|死|屍|埋|墳|殺|走了|不在了|那天|以前|記得|當年|魂|亡|葬|祭|靈|牌位|遺|生前|那時|從前|回來|叩門|門外|沒能撐過去|再也沒有醒來|拖回房裡|發現了|辦不成了|已經不在|包袱裡/;
   const seen = new Set(), issues = new Set();
   let nightKey = "";
   const issue = (lv, rule, who, text, extra = "") => {
@@ -42,7 +42,7 @@
   window.__onLine = (who, text) => {
     const G = D();
     const afterLetter = prevWho === "遺物"; prevWho = who;       // 遺物裡沒寄出的信：死者的名字唸信，不算說話
-    if (!text || !String(text).trim()) issue("E", "空白台詞", who, text);
+    if (!text || (!String(text).trim() && text !== " ")) issue("E", "空白台詞", who, text);   // 單一空白：鎮上做完事回到選單，刻意不重播地點描述
     if (/\{[a-zA-Z][\w:,]*\}|【|】|undefined|NaN|\[object|null/.test(text)) issue("E", "沒替換掉的符號", who, text);
     if (!G || G.phase === "end") return;
     const people = Object.values(G.people);
@@ -63,7 +63,8 @@
   };
 
   // ---------- 點擊（記錄下來，讀紀錄的人才知道玩家做了什麼） ----------
-  const click = (b, why = "") => { if (!b) return false; b.click(); return true; };
+  const recent = [];      // 最近按過的按鈕（跑滿步數時印出來找鬼打牆）
+  const click = (b, why = "") => { if (!b) return false; recent.push(b.textContent.slice(0, 12)); if (recent.length > 30) recent.shift(); b.click(); return true; };
   const pump = () => {
     if (vis("confirm")) { out(`[C] ${tag()} ▶ 確認：${$("confirm-text").textContent.replace(/\n/g, " / ")} → ${$("confirm-yes").textContent}`); $("confirm-yes").click(); return true; }
     if (vis("doc-modal")) { out(`[DOC] ${tag()} | ${$("doc-modal").textContent.replace(/\s+/g, " ").slice(0, 300)}`); $("btn-doc-close").click(); return true; }
@@ -260,6 +261,7 @@
       click(back && rnd() < 0.3 ? back : R(pool.length ? pool : b), "選擇");
       await wait(4);
     }
+    if (!vis("result")) out(`[STUCK] ${tag()} 跑滿步數上限還沒結束 | 按鈕：${btns().map(x => x.textContent).join("、").slice(0, 200)} | ${$("text").textContent.slice(0, 80)} | 最近按的：${recent.join(" → ").slice(-300)}`);
     const G = D();
     out(`[END] ${g} 策略 ${STRAT} | ${$("result-title").textContent} | 第 ${G && G.night} 夜 | 戀人 ${G && G.lover ? nameOf(G.lover) : "無"} | 主線第 ${G && G.truth ? G.truth.layer : "?"} 層 | 誤殺 ${G && G.wrongKills} | ${$("result-desc").textContent.replace(/\n/g, " / ")}`);
     { const T = ST.romance.targets, ls = (G.lovers || []);
