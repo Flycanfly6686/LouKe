@@ -3,7 +3,7 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
-  const VERSION = "v0.9.11";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const VERSION = "v0.9.12";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
   const COPYRIGHT = "© 2026 FLY";
   $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");
@@ -600,7 +600,8 @@
   // 好感範圍 −3～5（上限跟畫面上的五顆心一致；扣到負的就是記恨，最多記恨到 −3）
   const AFF_MAX = 5, AFF_MIN = -3;
   const clampAff = v => Math.max(AFF_MIN, Math.min(AFF_MAX, v || 0));
-  const addAff = (p, n) => { const b = clampAff(p.affection); p.affection = clampAff(b + n); return p.affection - b; };
+  const addAff = (p, n) => { if (isPasser(p)) return 0;                   // 過客只住一晚：沒有好感
+    const b = clampAff(p.affection); p.affection = clampAff(b + n); return p.affection - b; };
   function affect(p, n) {
     if (!p || !n) return;
     if (!addAff(p, n)) return;                                       // 已經滿了：不跳提示
@@ -663,7 +664,7 @@
     if (G.sanity < S.mind.floor) G.sanity = S.mind.floor;          // 心神最低到 0
     const isDay = G.phase === "day";
     $("night-info").textContent = `${S.dates[G.night - 1]}　${isDay ? (isDusk() ? "黃昏" : "白天") : "夜"}　（第 ${G.night} 夜／共 ${S.nights.length} 夜）`;
-    $("coins").textContent = `銅錢 ${G.coins} 文`;
+    $("coins").textContent = `銅錢 ${G.coins}\u00a0文`;
     $("food").textContent = `${S.food.label} ${G.food ?? 0}`;
     $("mind").textContent = `${S.mind.label} ${mindWord()}`;
     $("mind").classList.toggle("low", G.sanity < 50);
@@ -1152,19 +1153,22 @@
   async function rosterDigest() {
     const D = S.digest, prev = G.rosterSnap || {}, now = {};
     const IN = ["in", "locked"], END = ["dead", "murdered"];
-    const left = [], died = [], came = [];
+    const left = [], died = [], came = [], staff = [];
+    const first = !G.rosterSnap;                          // 第一次結算：一開始就在樓裡的夥計另外列，不算「住進」
     Object.values(G.people).forEach(p => {
       now[p.id] = p.status;
       const was = prev[p.id] || "out";
       if (p.status === "gone" && was !== "gone") left.push(name(p) + (p.endWhy ? `（${p.endWhy}）` : ""));
       else if (END.includes(p.status) && !END.includes(was)) died.push(name(p) + `（${p.endWhy || D.murdered}）`);
+      else if (first && IN.includes(p.status) && S.people[p.id].kind === "staff") staff.push(name(p));
       else if (IN.includes(p.status) && !IN.includes(was)) came.push(name(p) + (was === "gone" ? D.back : ""));
     });
     G.rosterSnap = now;
-    if (!left.length && !died.length && !came.length) return;
+    if (!left.length && !died.length && !came.length && !staff.length) return;
     const rows = [D.title.replace("{d}", S.dates[G.night - 1])];
     if (left.length) rows.push(D.left + left.join("\n　　　"));
     if (died.length) rows.push(D.died + died.join("\n　　　"));
+    if (staff.length) rows.push(D.staff + staff.join("、"));
     if (came.length) rows.push(D.came + came.join("、"));
     rows.push(D.count.replace("{n}", inside().length + 1));
     await narrate([rows.join("\n")]);
@@ -1327,8 +1331,8 @@
     if (again.help.length) payNotes.push(RP.help.replace("{l}", list(again.help)).replace("{c}", again.help.reduce((a, p) => a + (S.pay[p.id].food || 1), 0)));
     if (again.errand.length) payNotes.push(RP.errand.replace("{l}", list(again.errand)));
     const rentTotal = cash + paperAmt, gain = cash;
-    let ledger = cashCount ? `你在櫃台點收昨夜的房錢：${cashCount} 位客人，共 ${rentTotal} 文。` : "昨夜沒有付現錢的客人。";
-    if (paperAmt) { ledger += `\n可是有 ${paperAmt} 文……摸起來是紙做的。\n樓裡有人付的是冥錢。你把紙錢收進櫃台的抽屜。`; G.paper = (G.paper || 0) + paperAmt; }
+    let ledger = cashCount ? `你在櫃台點收昨夜的房錢：${cashCount} 位客人，共 ${rentTotal}\u00a0文。` : "昨夜沒有付現錢的客人。";
+    if (paperAmt) { ledger += `\n可是有 ${paperAmt}\u00a0文……摸起來是紙做的。\n樓裡有人付的是冥錢。你把紙錢收進櫃台的抽屜。`; G.paper = (G.paper || 0) + paperAmt; }
     else if (cashCount) ledger += "\n每一枚都是真銅錢。";
     lines.push(ledger);
     if (payNotes.length) lines.push(payNotes.join("\n"));
@@ -1337,8 +1341,8 @@
 
     G.coins += gain;
     let money = "";
-    if (E.taxNights.includes(G.night)) { const t = taxOf(G.night); G.coins -= t; money = `繳了縣衙稅銀 ${t} 文，`; }
-    lines.push(`${money}你手上還有 ${G.coins} 文。`);
+    if (E.taxNights.includes(G.night)) { const t = taxOf(G.night); G.coins -= t; money = `繳了縣衙稅銀 ${t}\u00a0文，`; }
+    lines.push(`${money}你手上還有 ${G.coins}\u00a0文。`);
     if (E.taxNights.includes(G.night + 1) && G.coins >= 0) {           // 明天收稅：先通知
       const t = taxOf(G.night + 1), W = S.taxWarn;
       lines.push(W.text.replace("{c}", t) + (G.coins < t ? "\n" + W.short.replace("{h}", G.coins).replace("{d}", t - G.coins) : ""));
@@ -1812,7 +1816,7 @@
       return;
     }
     await playLines(ev.lines);
-    const opts = ev.choices.map((c, i) => ({ label: c.label + (c.coins ? `（${-c.coins} 文）` : ""), value: i, disabled: c.coins && G.coins + c.coins < 0 }));
+    const opts = ev.choices.map((c, i) => ({ label: c.label + (c.coins ? `（${-c.coins}\u00a0文）` : ""), value: i, disabled: c.coins && G.coins + c.coins < 0 }));
     const c = ev.choices[await choose("你要怎麼做？", opts)];
     G.stats.events++;
     if (c.coins) { G.coins += c.coins; updateTopbar(); }
@@ -2545,7 +2549,7 @@
       const step = q.steps[qs(q.id).step], cost = step.cost && step.cost.coins, its = (step.cost && step.cost.items) || {};
       const itemTxt = Object.entries(its).map(([k, n]) => `${n} 份${S.items[k].name}`).join("、");
       const lack = Object.entries(its).some(([k, n]) => (G.items[k] || 0) < n);
-      return { label: `【${q.title}】${step.label}${cost ? `（${cost} 文）` : ""}${itemTxt ? `（${itemTxt}）` : ""}`, cls: "quest",
+      return { label: `【${q.title}】${step.label}${cost ? `（${cost}\u00a0文）` : ""}${itemTxt ? `（${itemTxt}）` : ""}`, cls: "quest",
                disabled: G.ap <= 0 || (cost && G.coins < cost) || lack, fn: () => runQuest(q, target) };
     });
   }
@@ -2599,7 +2603,7 @@
     const san = (B.sanity || 0) + (X.sanity || 0) + (C.sanity || 0);
     if (san) { const s0 = G.sanity; G.sanity = Math.min(100, G.sanity + san); if (G.sanity > s0) parts.push(`心神 +${G.sanity - s0}`); }
     const coins = (X.coins || 0) + (C.coins || 0);
-    if (coins) { G.coins += coins; parts.push(`得到 ${coins} 文`); }
+    if (coins) { G.coins += coins; parts.push(`得到 ${coins}\u00a0文`); }
     const food = (X.food || 0) + (C.food || 0);
     if (food) { G.food = (G.food || 0) + food; parts.push(`糧食 +${food}`); }
     Object.entries({ ...(X.item || {}), ...(C.item || {}) }).forEach(([k, n]) => { const i0 = G.items[k]; G.items[k] = Math.min(capOf(k), G.items[k] + n); if (G.items[k] > i0) parts.push(`${S.items[k].name} +${G.items[k] - i0}`); });
@@ -2844,17 +2848,17 @@
       else { await playLines(W_.real); affect(p, 3); G.flags.shoesGiven = true; G.fish.shoe = 3; }
       await afterAction(p);
     } });
-    if (p.id === "gu") list.push({ label: `請顧老雕像（${X.carve.price} 文）`, disabled: noAp || !!G.carve || G.coins < X.carve.price, fn: () => carve(p) });
+    if (p.id === "gu") list.push({ label: `請顧老雕像（${X.carve.price}\u00a0文）`, disabled: noAp || !!G.carve || G.coins < X.carve.price, fn: () => carve(p) });
     if (p.id === "he") {
       const left = X.salt.maxBuys - (G.heBuys || 0), full = G.items.salt >= capOf("salt");
-      list.push({ label: left <= 0 ? X.salt.soldOut : full ? X.salt.full : `買鹽（1 包 ${X.salt.price} 文，還能買 ${left} 次）`,
+      list.push({ label: left <= 0 ? X.salt.soldOut : full ? X.salt.full : `買鹽（1 包 ${X.salt.price}\u00a0文，還能買 ${left} 次）`,
                   disabled: left <= 0 || full || G.coins < X.salt.price, fn: () => buySalt(p) });
     }
     if (p.id === "afu") {
       const T = S.afuTail, hurt = G.afuHurt === G.night;
       list.push({ label: hurt ? T.hurtLabel : G.tail ? "（阿福今晚已經在盯人了）" : T.label, disabled: hurt || !!G.tail || noAp || G.coins < T.price, fn: () => afuTail(p) });
     }
-    if (p.id === "tou") list.push({ label: `請石頭打聽（${X.errand.price} 文）`, disabled: noAp || G.coins < X.errand.price, fn: () => errand(p) });
+    if (p.id === "tou") list.push({ label: `請石頭打聽（${X.errand.price}\u00a0文）`, disabled: noAp || G.coins < X.errand.price, fn: () => errand(p) });
     return list;
   }
   async function afuTail(p) {
@@ -3034,7 +3038,7 @@
     const rows = [`<p>${pr.bio || ""}</p>`];
     rows.push(`<p class="kv"><span>狀態</span>${stText(p)}${revealed(p) ? "・<b class='red'>已現形：畫皮</b>" : ""}${G.lovers.includes(id) ? "・<b class='love'>戀人</b>" : ""}</p>`);
     if (p.status !== "out") {
-      rows.push(`<p class="kv"><span>好感</span>${hearts(p.affection)}</p>`);
+      if (!isPasser(p)) rows.push(`<p class="kv"><span>好感</span>${hearts(p.affection)}</p>`);
       if (isTarget(p)) rows.push(`<p class="kv"><span>情意</span>${flowers(loveOf(p))}${loveOf(p) < RM().flirtAt ? `　（情意 ${RM().flirtAt} 解鎖曖昧）` : loveOf(p) < RM().confessAt ? `　（情意 ${RM().confessAt} 解鎖表白）` : ""}</p>`);
       const A_ = S.affection, q0 = S.quests.find(x => x.owner === id), qst0 = q0 && G.quests[q0.id];
       let next = "";
@@ -3322,7 +3326,7 @@
   function openLedger() {
     const rows = inside().filter(p => S.people[p.id].kind === "guest").map(p =>
       `<div class="item"><span class="nm">${albumName(p)}</span><span class="ds">第 ${p.admittedNight} 夜入住・${bedName(p.room)}${p.status === "locked" ? "・關在柴房" : ""}</span></div>`).join("");
-    const money = (G.ledger || []).map(l => `<div class="item"><span class="nm">${l.date}</span><span class="ds">收房錢 ${l.total} 文${l.paper ? `，其中紙錢 ${l.paper} 文` : ""}</span></div>`).join("");
+    const money = (G.ledger || []).map(l => `<div class="item"><span class="nm">${l.date}</span><span class="ds">收房錢 ${l.total}\u00a0文${l.paper ? `，其中紙錢 ${l.paper}\u00a0文` : ""}</span></div>`).join("");
     openPanel("歸雁樓帳本", `<div class="shop">${rows || "<p>樓裡沒有住客。</p>"}</div><h3 class="sub">房錢</h3><div class="shop">${money || "<p>還沒有收過房錢。</p>"}</div>`);
   }
 
@@ -3398,8 +3402,8 @@
     const heads = inside().length + 1, need = heads * F.eat, lack = need - (G.food || 0);   // 跟晚飯扣糧的算法一樣
     const needTx = F.need.replace("{n}", heads).replace("{d}", need) + (lack > 0 ? F.needShort.replace("{c}", G.food || 0).replace("{l}", lack) : F.needOk.replace("{c}", G.food || 0));
     const food = `<div class="item"><span class="nm">${F.buyLabel}</span><span class="ds">${F.buyDesc}${G.famine ? "（糧價翻倍）" : ""}<br><span class="need${lack > 0 ? " short" : ""}">${needTx}</span></span><span class="qty">有 ${G.food || 0}</span>
-       <button data-food="1" ${G.coins < fp ? "disabled" : ""}>${F.buy1}・${fp} 文</button><button data-food="5" ${G.coins < fp * 5 ? "disabled" : ""}>${F.buy5}・${fp * 5} 文</button></div>`;
-    return `<div class="money">銅錢 ${G.coins} 文</div><div class="shop">${food}${Object.entries(S.items).filter(([, it]) => (it.where || "market") === where).map(([k, it]) => {
+       <button data-food="1" ${G.coins < fp ? "disabled" : ""}>${F.buy1}・${fp}\u00a0文</button><button data-food="5" ${G.coins < fp * 5 ? "disabled" : ""}>${F.buy5}・${fp * 5}\u00a0文</button></div>`;
+    return `<div class="money">銅錢 ${G.coins}\u00a0文</div><div class="shop">${food}${Object.entries(S.items).filter(([, it]) => (it.where || "market") === where).map(([k, it]) => {
       const pr = Math.ceil(priceOf(k) * mult);
       return `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${G.items[k]}</span>
        <button data-buy="${k}" ${G.coins < pr || G.items[k] >= capOf(k) ? "disabled" : ""}>${G.items[k] >= capOf(k) ? "帶滿了" : pr + " 文"}</button></div>`; }).join("")}</div>`;
@@ -3449,7 +3453,7 @@
       `<div class="item"><span class="nm">${it.name}</span><span class="ds">${it.desc}</span><span class="qty">有 ${k === wrong ? G.items[k] + 1 : G.items[k]}</span></div>`).join("");
     const nt = E.taxNights.find(n => G.phase === "day" ? n > G.night : n >= G.night), W = S.taxWarn;   // 白天時，今早的稅已經收過了
     const taxLine = nt ? W.next.replace("{n}", nt).replace("{c}", taxOf(nt)) : W.none;
-    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins} 文${G.paper ? `　紙錢 ${G.paper} 文（可到城隍廟換銅錢）` : ""}<br><small>${taxLine}</small></div><div class="shop">${rows}</div>`);
+    openPanel("身上的道具", `<div class="money">銅錢 ${G.coins}\u00a0文${G.paper ? `　紙錢 ${G.paper}\u00a0文（可到城隍廟換銅錢）` : ""}<br><small>${taxLine}</small></div><div class="shop">${rows}</div>`);
   }
 
   // ---------- 與人物互動 ----------
@@ -3492,7 +3496,7 @@
     const list = [
       chatButton(p, noAp, locked),
       { label: "問起他人", disabled: noAp || locked, fn: () => askAbout(p) },
-      { label: `奉茶（${E.teaPrice} 文）${affCapped(p) ? S.chatCap.tea : ""}`, disabled: noAp || locked || G.coins < E.teaPrice, fn: () => tea(p) },
+      { label: `奉茶（${E.teaPrice}\u00a0文）${affCapped(p) ? S.chatCap.tea : ""}`, disabled: noAp || locked || G.coins < E.teaPrice, fn: () => tea(p) },
       { label: "觀察", disabled: noAp, fn: () => observe(p) },
       { label: "跟蹤（2 行動）", disabled: G.ap < 2 || locked, fn: () => follow(p) },
       ...(locked ? [] : questButtons(p.id)),
@@ -3512,7 +3516,7 @@
       { label: "返回", fn: () => { G.sel = null; showLocation(); } }
     ];
     setActions(list, true);
-    say(`${shownFull(p)}　${hearts(p.affection)}${isTarget(p) && p.affection >= RM().talkNeed ? "　" + flowers(loveOf(p)) : ""}`, locked ? `${name(p)}被鎖在柴房裡，隔著門板，聽著外頭的動靜。` : `你走到${name(p)}身邊。`);
+    say(`${shownFull(p)}${isPasser(p) ? "" : "　" + hearts(p.affection)}${isTarget(p) && p.affection >= RM().talkNeed ? "　" + flowers(loveOf(p)) : ""}`, locked ? `${name(p)}被鎖在柴房裡，隔著門板，聽著外頭的動靜。` : `你走到${name(p)}身邊。`);
   }
 
   async function tellWang(p) {
@@ -4294,7 +4298,7 @@
         <div class="nm">${albumName(p)}</div><div class="what">${what}</div><div class="st">${p.diedOutside ? "死在門外" : p.diedOfWounds ? "傷重而死" : st[go ? p.ghostPrev : p.status]}</div></div>`;
     }).join("");
 
-    $("result-rows").innerHTML = `<p style="color:var(--teal-dim)">撐到第 ${G.night} 夜・銅錢 ${G.coins} 文・誤殺 ${Object.values(G.people).filter(p => !p.fake && p.status === "dead" && p.endWhy === "被你用桃木釘刺死").length} 人</p>
+    $("result-rows").innerHTML = `<p style="color:var(--teal-dim)">撐到第 ${G.night} 夜・銅錢 ${G.coins}\u00a0文・誤殺 ${Object.values(G.people).filter(p => !p.fake && p.status === "dead" && p.endWhy === "被你用桃木釘刺死").length} 人</p>
       ${got.length ? `<div class="titles">${got.map(t => `<span title="${t.desc}">【${t.name}】</span>`).join("")}</div>` : ""}
       ${epis.length ? `<div class="epilogue">${epis.map(e => `<p>${e.text}</p>`).join("")}</div>` : ""}
       <h3 class="sub">真　相　簿</h3>
@@ -4453,7 +4457,7 @@
   function autoSave(kind) { writeSave("auto", kind); }
   const saveLabel = d => {
     const t = new Date(d.savedAt), pad = n => String(n).padStart(2, "0");
-    return `${S.dates[d.night - 1]}・第 ${d.night} 夜・${d.kind === "night" ? "入夜前" : "白天"}・銅錢 ${d.coins} 文<small>${t.getFullYear()}/${pad(t.getMonth() + 1)}/${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</small>`;
+    return `${S.dates[d.night - 1]}・第 ${d.night} 夜・${d.kind === "night" ? "入夜前" : "白天"}・銅錢 ${d.coins}\u00a0文<small>${t.getFullYear()}/${pad(t.getMonth() + 1)}/${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</small>`;
   };
 
   // 只有白天、沒有在跑劇情的時候可以手動存檔

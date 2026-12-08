@@ -46,7 +46,7 @@ button.ghost:hover { color: var(--teal); border-color: var(--teal); }
 #narration { background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 #narration p { text-shadow: 0 0 .5em #000, 0 0 1em #000; font-size: 1.55em; line-height: 2; max-width: 30em; text-align: center; white-space: pre-line; color: #cfe9e2; }
 /* 早上的收稅提醒：金框卡片 */
-#narration.tip p { font-size: 1.2em; max-width: 24em; padding: 1.2em 1.8em; border: 1px solid rgba(232, 199, 106, .6); border-radius: .4em; background: rgba(20, 14, 4, .82); color: #f3e2b0; }
+#narration.tip p { font-size: 1.2em; max-width: 28em; padding: 1.2em 1.8em; border: 1px solid rgba(232, 199, 106, .6); border-radius: .4em; background: rgba(20, 14, 4, .82); color: #f3e2b0; }
 #narration.tip p::before { content: attr(data-title); display: block; margin-bottom: .4em; font-size: .85em; letter-spacing: .4em; color: #e8c76a; }
 #narration .next, #dialog .next { position: absolute; bottom: 8%; right: 10%; animation: blink 1.2s infinite; font-size: .9em; }
 @keyframes blink { 50% { opacity: .2 } }
