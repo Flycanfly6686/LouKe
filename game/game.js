@@ -3,7 +3,7 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
-  const VERSION = "v0.9.10";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const VERSION = "v0.9.11";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
   const COPYRIGHT = "© 2026 FLY";
   $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");

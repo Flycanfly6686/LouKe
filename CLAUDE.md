@@ -22,6 +22,10 @@
 5. `python mobile/deploy.py`：打包並發佈到 https://flycanfly6686.github.io/LouKe_mobile/ 。
 6. 確認 `mobile/dist/game.js` 的版本號是新的，回報 commit 編號和網址。
 
+## 電腦版 exe（使用者說要封裝 exe 時才做）
+- `python desktop/build_desktop.py`：從 `game/` 打包成 `desktop/dist/樓客_v版本號.exe`（Electron 單一 exe）。存檔在玩家的 `%APPDATA%\LouKe`。
+- 打包失敗訊息有「Cannot create symbolic link」：把 `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\` 裡的 .7z 用 `desktop/node_modules/7zip-bin/win/x64/7za.exe x -xr!darwin` 解到同層的 `winCodeSign-2.6.0` 資料夾再重跑。
+
 ## 程式注意事項
 - `game/game.js`、`game/story.js` 是 **CRLF** 換行：用 Python 改檔時用 `newline=''` 讀寫，改完確認沒有混到 LF。
 - `story.js`：所有內容寫在 `window.STORY = { … }` 主體裡，**不要在檔尾追加 `S.xxx = …` 補丁**。大幅整理前後用 `node tools/check/dump_story.js` 比對內容不變。

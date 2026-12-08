@@ -18,3 +18,9 @@ tools/_manual_tmp/
 
 # 測試工具的輸出（python tools/check/sim.py、try.py 重新產生）
 tools/check/_out/
+
+# 電腦版 exe 打包（python desktop/build_desktop.py 重新產生）
+desktop/app/
+desktop/build/
+desktop/dist/
+desktop/node_modules/

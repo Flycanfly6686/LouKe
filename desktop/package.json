@@ -1,0 +1,43 @@
+{
+  "name": "louke",
+  "productName": "樓客",
+  "version": "0.9.11",
+  "description": "樓客",
+  "author": "FLY",
+  "main": "main.js",
+  "private": true,
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.fly.louke",
+    "productName": "樓客",
+    "copyright": "© FLY",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.ico"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "樓客_v${version}.exe"
+    }
+  }
+}
