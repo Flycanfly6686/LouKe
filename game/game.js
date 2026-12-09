@@ -3,7 +3,7 @@
   const S = window.STORY, A = window.ASSET_DATA, E = S.economy;
   if (S.questsExtra && !S._merged) { S.quests.push(...S.questsExtra); S._merged = true; }
   const $ = id => document.getElementById(id);
-  const VERSION = "v0.9.12";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
+  const VERSION = "v0.9.13";   // 改版時只改這裡：主畫面左下角、設定畫面都會跟著變（企劃書的版本紀錄也記得補）
   const COPYRIGHT = "© 2026 FLY";
   $("copyright").textContent = `${VERSION}　${COPYRIGHT}`;
   const stage = $("stage"), scene = $("scene"), fx = $("fx"), g2d = fx.getContext("2d"), lampEl = $("lamp");
@@ -1237,7 +1237,7 @@
     const af = P("afu"), yg = P("yagu"), AC = S.afuCourt;
     dropYaguLover();
     if (G.lovers.includes("yagu") && af && af.status === "in" && !af.fake && !G.flags.afuYagu) {
-      af.leftReason = "special"; leaveInn(af, "left", "啞姑選了你，黯然離開"); lines.push(AC.lost);
+      af.leftReason = "special"; leaveInn(af, "left", "啞姑選了你，黯然離開"); lines.push(condText(AC.lost));
     } else if (af && yg && af.status === "in" && yg.status === "in" && !af.fake && !yg.fake && !G.flags.afuYagu && !G.lovers.includes("yagu") && AC.nights.includes(G.night)) {
       G.afuCourt = (G.afuCourt || 0) + 1;
       lines.push(AC.steps[G.afuCourt - 1]);
@@ -4234,6 +4234,10 @@
     const lovers = G.lovers.map(P).filter(q => q && isTarget(q) && isIn(q) && !q.fake);
     if (lovers.length >= 2) {
       const full = lovers.filter(q => loveOf(q) >= RM().confessAt);
+      const leave = q => { q.status = "gone"; q.leftHow = "shura"; q.returnNight = null; markEnd(q, "修羅場後離開"); };
+      if (full.length >= 2) lovers.filter(q => !full.includes(q)).forEach(leave);   // 情意沒滿的離開
+      else if (full.length === 1) lovers.filter(q => q !== full[0]).forEach(leave);  // 只留下她
+      else lovers.forEach(leave);                                                   // 都走了
       if (full.length >= 2) { G.shura = "all"; return ending("shuraAll"); }
       if (full.length === 1) { G.lover = full[0].id; G.shura = "one"; return ending("shuraOne"); }
       G.shura = "none"; return ending("shuraNone");
@@ -4268,8 +4272,8 @@
     const epis = key === "massacre" ? [] : S.epilogues.filter(e => G.flags[e.flag] && e.need.every(alive) && (e.stay || []).every(stays) && (!e.ending || e.ending === key) && !(e.not || []).some(f => G.flags[f]));
     epis.forEach((e, i) => { if (e.lover && G.lover && e.lover[G.lover]) epis[i] = { ...e, text: e.lover[G.lover] }; });
     epis.forEach((e, i) => { epis[i] = { ...epis[i], text: condText(epis[i].text, alive) }; });
-    if (key === "shuraAll") G.lovers.filter(alive).forEach(id => { if (S.loverEpilogue[id] && id !== G.lover) epis.unshift({ text: S.loverEpilogue[id] }); });
-    if (!["massacre", "jealous", "shuraNone"].includes(key) && G.lover && alive(G.lover) && S.loverEpilogue[G.lover]) epis.unshift({ text: S.loverEpilogue[G.lover], title: "有情人" });
+    if (key === "shuraAll") G.lovers.filter(stays).forEach(id => { if (S.loverEpilogue[id] && id !== G.lover) epis.unshift({ text: S.loverEpilogue[id] }); });
+    if (!["massacre", "jealous", "shuraNone"].includes(key) && G.lover && stays(G.lover) && S.loverEpilogue[G.lover]) epis.unshift({ text: S.loverEpilogue[G.lover], title: "有情人" });
 
     // 稱號
     const T = S.titles, got = [];
