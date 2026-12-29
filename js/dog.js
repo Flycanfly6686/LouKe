@@ -4,6 +4,8 @@ import D from './errand_data.js';
 import { loadActor } from './actor.js';
 import { note, isIn, here, fakesIn } from './day.js';
 import { tip } from './tips.js';
+import T from './story_data.js';
+import { isRule } from './rules.js';
 import SND from './sound.js';
 
 const S = D.dog, HOME = [2.72, 4.62, -2.55], rnd = Math.random, V = (x, y, z) => new THREE.Vector3(x, y, z), sleep = ms => new Promise(r => setTimeout(r, ms)), plain = t => t.replace(/（心神[^）]*）/g, ''), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -40,7 +42,7 @@ export function makeDog(E) {
   const label = () => alive() ? { t: g().sniff === g().day ? `${S.label}（聞過了）` : S.label, off: g().sniff === g().day } : null;
   async function sniff(p) {
     const G = g(), R = st.street; G.sniff = G.day; acts([]); let a; try { a = await loadActor('heizi', X.texCap()); } catch (e) { console.error(e); X.toast('黑子不肯過來。'); G.sniff = -1; return; } X.put(R.sc, a); const o = a.group, A = V(1.15, 0, 2.1), B = V(.50, 0, -.66); o.position.copy(A); o.rotation.set(0, Math.atan2(B.x - A.x, B.z - A.z), 0); a.glow(2.7); a.look = null; view([-.42, 1.50, 1.62], [.16, .50, -1.05], 54, { k: 2.2, par: .6 }); say('', '你把黑子牽到門前。'); a.gait('walk', .95); const y0 = o.rotation.y, y1 = Math.atan2(-B.x * .75, -1.0); await X.tween(2.4, k => { o.position.lerpVectors(A, B, k); o.rotation.y = y0 + wrap(y1 - y0) * k; }, k => k); a.walk = 0; p.f.look = a.headAt(V(0, 0, 0)).clone(); a.play('sniff', .35); SND.one('sniff', null, 0, 0, .9); await sleep(1500); SND.one('sniff', null, 0, 0, .7); await sleep(1100);
-    const bark = p.fake ? rnd() < S.accuracy : rnd() < S.falseBark; if (bark) { a.play('bark', .15); SFX.jolt(); SND.one('bark', null, 0, 0, 1); const z0 = p.f.group.position.z; X.tween(.4, k => p.f.group.position.z = z0 - .16 * k); setTimeout(() => SND.one('growl', null, 0, 0, .8), 1900); await say('', S.bark, true); note(p, S.barkNote); X.tween(.6, k => p.f.group.position.z = z0 - .16 * (1 - k)); } else { a.play('idle', .4); await say('', S.quiet, true); }
+    const yr = isRule(G, 'dog'), bark = p.fake ? rnd() < (yr ? T.dogRule : S.accuracy) : rnd() < S.falseBark * (yr ? .2 : 1); if (bark) { a.play('bark', .15); SFX.jolt(); SND.one('bark', null, 0, 0, 1); const z0 = p.f.group.position.z; X.tween(.4, k => p.f.group.position.z = z0 - .16 * k); setTimeout(() => SND.one('growl', null, 0, 0, .8), 1900); await say('', S.bark, true); note(p, S.barkNote); X.tween(.6, k => p.f.group.position.z = z0 - .16 * (1 - k)); } else { a.play('idle', .4); await say('', S.quiet, true); }
     p.f.look = X.cp; X.hideDialog(); a.gait('walk', .95); const y2 = o.rotation.y; X.tween(1.6, k => { o.position.lerpVectors(B, A, k); o.rotation.y = y2 + wrap(y0 + Math.PI - y2) * Math.min(1, k * 2.4); }, k => k).then(() => { X.drop(a); o.removeFromParent(); o.rotation.set(0, 0, 0); a.walk = 0; });
   }
   // 清晨：有人餵了牠；或是還沒發現牠，聽見聲音

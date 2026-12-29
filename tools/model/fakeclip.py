@@ -1,5 +1,5 @@
-# 畫皮的動作：peel 撕下臉皮（一次）、hold 拎著臉皮（循環）、lurk 垂手歪頭（循環）→ models/fake/ID.bin
-# 用法：python fakeclip.py 角色
+# 畫皮的動作：peel 撕下臉皮（一次）、hold 拎著臉皮（循環）、lurk 垂手歪頭（循環）、flinch 怕火往後縮（一次）→ models/fake/ID.bin
+# 用法：python fakeclip.py 角色 [動作]；指定動作時只換掉或補上那一個，其他動作原封不動
 import sys,json
 from moves import *
 IDLE=next(f for n,f,_ in MOVES if n=='idle'); FPS=15; HI=BI['head']; nrm=lambda v:np.asarray(v,float)/max(np.linalg.norm(v),1e-9)
@@ -46,9 +46,27 @@ def lurk(t):
         if k=='L' and ONE_: continue
         arm(q,k,(s*(.165+.006*w),.235+.006*b,.120),(s*.6,-.1,-.8),((-s*.05,-.90,.43),(s*.55,.30,.78)),.50+.10*np.sin(2*np.pi*t*3+s),.35,1.)
     return drop(q,9)
+FL=2.4
+def flinch(t):   # 火一湊近：身子往後一仰、右腳退一步，手臂橫過來遮住臉，止不住發抖
+    x=t*FL; a=E((0,0),(.05,0),(.34,1.10),(.52,1.),(9,1))(x); j=np.sin(2*np.pi*x*15)*(.5+.5*np.sin(x*5))*sm(.35,.6,x); q=dict(Q0); q['bl']=min(1.,a)*.85
+    q['sp']=q.get('sp',np.eye(3))@E3(-9*a+.5*j,-7*a); q['ch']=q.get('ch',np.eye(3))@E3(-7*a,-9*a,1.2*j); q['nk']=q.get('nk',np.eye(3))@E3(2*a,-7*a); q['hd']=q.get('hd',np.eye(3))@E3(9*a+j,-17*a,-9*a); q['hp']=np.array(q.get('hp',(0,0,0)),float)+np.array([0,-.026,-.052])*a; q['aL']=(.074,GY,.050*a); q['aR']=(-.078,GY,-.120*a); q['yL']=5; q['yR']=8+18*a; b=min(a,1.)
+    d=nrm(np.array([.90,.42,-.06])); w=face(q,(-.004,EY_-.012,.150))-d*.026+np.array([.004,.004,0])*j; arm(q,'R',w,(-.95,-.10,.10),(d,(-.10,.22,.97)),.20,.12,b,.03)
+    if not ONE_ and 'bag' not in Q0: arm(q,'L',(.170,.600+.004*j,.300),(.85,-.55,-.15),((-.10,.93,-.10),(.10,-.12,-.98)),.16,.15,b,.03)
+    return q
+CLIPS=dict(peel=(peel,LP,0),hold=(hold,4.,1),lurk=(lurk,5.,1),flinch=(flinch,FL,0))
 if __name__=='__main__':
-    out=[];data=[];off=0; par=np.array(PAR); T0=(BP-np.where(par[:,None]>=0,BP[par],0)).astype(np.float32)*S0; T0[0]=0; first=None
-    for nm,f,L,loop in(('peel',peel,LP,0),('hold',hold,4.,1),('lurk',lurk,5.,1)):
+    p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../models/fake/',CHAR+'.bin'); only=sys.argv[2:]
+    out=[];data=[];off=0
+    if only:   # 保留原本的動作資料，新的接在後面
+        b=open(p,'rb').read(); n=int(np.frombuffer(b[:4],'<u4')[0]); old=json.loads(b[4:4+n]); D=np.frombuffer(b[4+n:],'<i2'); W=dict(q=4,t=3,s=1)
+        for c in old:
+            if c['name'] in only: continue
+            for tr_ in c['tr']: k=tr_[2]*W[tr_[1]]; data.append(D[tr_[3]:tr_[3]+k].tobytes()); tr_[3]=off; off+=k
+            out.append(c)
+    par=np.array(PAR); T0=(BP-np.where(par[:,None]>=0,BP[par],0)).astype(np.float32)*S0; T0[0]=0; first=None
+    for nm,(f,L,loop) in CLIPS.items():
+        if only and nm not in only: continue
+       
         fs=clip(f,L); fs=fs[::2]; n=len(fs); Q=np.stack([qmat(x[0]) for x in fs]); TT=np.stack([x[1] for x in fs]).astype(np.float32)*S0; SS=np.stack([x[2] for x in fs]).astype(np.float32); sg=np.sign((Q[1:]*Q[:-1]).sum(-1)); sg[sg==0]=1; Q[1:]*=np.cumprod(sg,0)[...,None].astype(np.float32); tr=[]
         def add(b,p,v,k):
             global off
@@ -59,4 +77,4 @@ if __name__=='__main__':
             if b in('hips','lidL','lidR') or b[:2]=='sk' or b in PROPB and SS[:,i].max()>.5: add(b,'t',TT[:,i],8192)
             if b in PROPB and SS[:,i].max()>.5: add(b,'s',SS[:,i,None],8192)
         out.append(dict(name=nm,L=L,n=n,loop=loop,tr=tr)); seam=np.abs(Q[0]-Q[-1]).max() if loop else -1; print(CHAR,nm,n,'格 軌',len(tr),'接縫 %.4f'%seam,'最大跳動 %.0f°'%np.degrees(2*np.arccos(np.clip(np.abs((Q[1:]*Q[:-1]).sum(-1)),0,1))).max(),BN[int(np.arccos(np.clip(np.abs((Q[1:]*Q[:-1]).sum(-1)),0,1)).max(0).argmax())])
-    h=json.dumps(out,separators=(',',':')).encode(); h+=b' '*(-(len(h)+4)%4); p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../models/fake/',CHAR+'.bin'); open(p,'wb').write(np.uint32(len(h)).tobytes()+h+b''.join(data)); print(CHAR,os.path.getsize(p)//1024,'KB')
+    h=json.dumps(out,separators=(',',':')).encode(); h+=b' '*(-(len(h)+4)%4); open(p,'wb').write(np.uint32(len(h)).tobytes()+h+b''.join(data)); print(CHAR,os.path.getsize(p)//1024,'KB')

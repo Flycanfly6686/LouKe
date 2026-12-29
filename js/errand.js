@@ -4,7 +4,8 @@ import D from './errand_data.js';
 import { loadActor } from './actor.js';
 import { note, isIn, here, fakesIn } from './day.js';
 import { AT, QUAY, WATER, PIER } from './town.js';
-import { rule } from './rules.js';
+import { rule, isRule, priceOf } from './rules.js';
+import YR from './story_data.js';
 import { tip } from './tips.js';
 import SND from './sound.js';
 
@@ -42,7 +43,7 @@ export function makeErrand(E, quest) {
   }
   async function chat(id) { const t = today(), l = D.people[id].chat, i = t.chat[id] = (t.chat[id] || 0) + 1; t.chatted[id] = 1; await L([[id, l[(i - 1) % l.length]]]); if (id === 'xiaoqi' && i === l.length) E.truth.clue('xiaoqi'); }
   async function shop() {
-    const G = g(), t = today(); for (;;) { const l = GOODS.map(k => ({ k, n: D.items[k].name, c: D.items[k].price, have: k === 'mugwort' ? 0 : G[KEY[k] || k] || 0 })), o = await E.ask1('小七', `「都是好東西，不二價！」\n${l.slice(-2).map(o => `${o.n}：${SAY[o.k]}`).join('\n')}`, [...l.map(o => ({ t: `${o.n}（${o.c} 文${o.k === 'mugwort' ? G.mug === G.day ? '，買過了' : '' : `，有 ${o.have}`}）`, off: G.coins < o.c || o.k === 'mugwort' && G.mug === G.day || o.k === 'mirror' && o.have, v: o })), { t: '不用了', e: 1, v: null }]); if (!o) return; SND.one('coin'); G.coins -= o.c; if (o.k === 'mugwort') { G.mug = G.day; toast('今晚入夜時，會把艾草點上'); } else G[KEY[o.k] || o.k] = (G[KEY[o.k] || o.k] || 0) + 1; E.hud(); } void t;
+    const G = g(), t = today(); for (;;) { const l = GOODS.map(k => ({ k, n: D.items[k].name, c: priceOf(G, k, D.items[k].price), have: k === 'mugwort' ? 0 : G[KEY[k] || k] || 0 })), o = await E.ask1('小七', `「都是好東西，不二價！」\n${l.slice(-2).map(o => `${o.n}：${o.k === 'mirror' && isRule(G, 'mirror') ? YR.mirrorDesc.replace('照到畫皮時鏡子會裂。', '') : SAY[o.k]}`).join('\n')}`, [...l.map(o => ({ t: `${o.n}（${o.c} 文${o.k === 'mugwort' ? G.mug === G.day ? '，買過了' : '' : `，有 ${o.have}`}）`, off: G.coins < o.c || o.k === 'mugwort' && G.mug === G.day || o.k === 'mirror' && o.have, v: o })), { t: '不用了', e: 1, v: null }]); if (!o) return; SND.one('coin'); G.coins -= o.c; if (o.k === 'mugwort') { G.mug = G.day; toast('今晚入夜時，會把艾草點上'); } else G[KEY[o.k] || o.k] = (G[KEY[o.k] || o.k] || 0) + 1; E.hud(); } void t;
   }
 
   // ---------- 餛飩攤的閒話 ----------
@@ -120,7 +121,7 @@ export function makeErrand(E, quest) {
   }
 
   // ---------- 銅鏡 ----------
-  async function mirror(p) { const G = g(), M = D.mirror; p.mir = 1; await say('', (p.fake ? M.fake : M.real).replace(/\{n\}/g, nm(p)), true); if (p.fake) { G.mirror = 0; SFX.jolt(); note(p, M.note); await say('', M.crack, true); } else if (!E.truth.has('mirror')) { await say('', E.truth.T.mirrorLine, true); E.truth.clue('mirror'); } }
+  async function mirror(p) { const G = g(), M = D.mirror, yr = isRule(G, 'mirror'); p.mir = 1; G.mirN = G.day; await say('', (p.fake ? M.fake : M.real).replace(/\{n\}/g, nm(p)), true); if (p.fake) { SFX.jolt(); note(p, M.note); if (!yr) { G.mirror = 0; await say('', M.crack, true); } } else if (!E.truth.has('mirror')) { await say('', E.truth.T.mirrorLine, true); E.truth.clue('mirror'); } }
 
   // ---------- 第十天：最後一班船 ----------
   async function lastBoat() {

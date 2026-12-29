@@ -6,7 +6,7 @@ import { AutoQ, LADDER } from './autoq.js';
 import { makeDay, makeFake, fakesIn, here, isIn, note } from './day.js';
 import { makeNight } from './night.js';
 import S from './day_data.js';
-import { DIFF, rule, NIGHTS, NUM } from './rules.js';
+import { DIFF, rule, NIGHTS, NUM, yearOf, isRule, oilOf, drawRule } from './rules.js';
 import { makeStory } from './chapter.js';
 import { makeTruth } from './truth.js';
 import { makeErrand, FOLK } from './errand.js';
@@ -120,7 +120,7 @@ function newGame(diff = 'normal') {
   passers.clear(); const R = DIFF[diff];
   const order = story.order(shuffle(Object.keys(P).filter(k => P[k].kind === 'guest')));
   const ppl = {}; for (const k of Object.keys(P)) ppl[k] = person(k); for (const k of ['afu', 'qin', 'yagu']) ppl[k].st = 'in';
-  return { v: 1, day: 0, phase: 'night', order, ppl, diff, coins: R.coins, lock: R.lock, talisman: R.talisman, oil: R.oil, salt: R.salt, done: [], got: {}, freeChat: [], seen: [], ap: 0, half: 0, quests: {}, flags: {}, lovers: [], peach: 0 };
+  const yr = drawRule(store('louke3d_rule')); store('louke3d_rule', yr); return { v: 1, rule: yr, day: 0, phase: 'night', order, ppl, diff, coins: R.coins, lock: R.lock, talisman: R.talisman, oil: R.oil, salt: R.salt, done: [], got: {}, freeChat: [], seen: [], ap: 0, half: 0, quests: {}, flags: {}, lovers: [], peach: 0 };
 }
 async function play(g) {
   truth.clear();
@@ -131,12 +131,12 @@ async function play(g) {
     await day.run(G); $('hud').classList.remove('on'); hideDialog(); if (G.over) return ending(G.over); { const bye = passers.leave(G); if (bye.length) await narrate(bye); } if (G.day === NIGHTS - 2) await story.supper(); G.phase = 'night';
   }
 }
-const noticeHtml = () => `<h2>霜渡縣衙　告示</h2><p>近日畫皮作祟，混跡行旅之中，夜叩店門，假作投宿。</p><p>經仵作驗得，今夜畫皮者有破綻三端：</p><p class="rule">其一，${G.tells.eye.notice}</p><p class="rule">其二，${G.tells.hand.notice}</p><p class="rule">其三，${G.tells.doc.notice}</p><p>畫皮未必盡顯其形，凡見一端，即可斷之。</p><p class="note">${D.era}${today()}</p><div class="seal">霜渡<br>縣印</div><button class="ok" data-x>收起</button>`;
+const noticeHtml = () => `<h2>霜渡縣衙　告示</h2><p>近日畫皮作祟，混跡行旅之中，夜叩店門，假作投宿。</p><p>經仵作驗得，今夜畫皮者有破綻三端：</p><p class="rule">其一，${G.tells.eye.notice}</p><p class="rule">其二，${G.tells.hand.notice}</p><p class="rule">其三，${G.tells.doc.notice}</p>${yearOf(G) ? `<p class="rule year">${story.T.ruleNotice}${yearOf(G).notice}</p>` : ''}<p>畫皮未必盡顯其形，凡見一端，即可斷之。</p><p class="note">${D.era}${today()}</p><div class="seal">霜渡<br>縣印</div><button class="ok" data-x>收起</button>`;
 $('b-notice').onclick = () => G.phase === 'day' ? day.book() : panel(noticeHtml(), 'paper');
 function docHtml(p) { const d = P[p.id].doc, b = p.fake && p.tell === 'doc' ? G.tells.doc.id : '', r = (a, v) => `<p><span>${a}</span>${v}</p>`; return `<h2>路　引</h2>${r('姓名', d.name)}${r('籍貫', d.from)}${r('年歲', d.age)}${r('面貌', b === 'face' ? d.faceBad : d.face)}${r('事由', d.purpose)}${r('簽發', D.era + (b === 'date' ? d.dateBad : d.date))}<p class="note">右給沿途關津，驗明放行。今日是${D.era}${today()}。</p><div class="seal ${b === 'seal' ? 'bad' : ''}">${d.seal.replace('\n', '<br>')}</div>${G.flags?.sealCopy ? `<p class="note">你對過韓捕快留下的拓本：${b === 'seal' ? '印文不對，這枚印是假的。' : '印文相符。'}</p>` : ''}<button class="ok" data-x>交還</button>`; }
 
 async function night() {
-  const n = G.day, ev = events.pick(G), come = story.tonight(G, ev), ids = come.map(o => o.id), R = rule(G); Object.assign(G, { oil: R.oil + (G.buyOil || 0), salt: R.salt + (G.saltUp || 0) + (G.buySalt || 0), buyOil: 0, buySalt: 0, tells: { eye: rnd(D.tells.eye), hand: rnd(D.tells.hand), doc: rnd(D.tells.doc) } });
+  const n = G.day, ev = events.pick(G), come = story.tonight(G, ev), ids = come.map(o => o.id), R = rule(G); Object.assign(G, { oil: oilOf(G) + (G.buyOil || 0), salt: R.salt + (G.saltUp || 0) + (G.buySalt || 0), buyOil: 0, buySalt: 0, tells: { eye: rnd(D.tells.eye), hand: rnd(D.tells.hand), doc: rnd(D.tells.doc) } });
   G.g = come.map(o => { const p = G.ppl[o.id], old = o.ret && { notes: p.notes, aff: p.aff, said: p.said, chat: p.chat, secret: p.secret, how: p.how, first: p.first || p.night, died: 0, killed: 0, was: p.fake, returned: n + 1, back: null }; for (const k of ['back', 'swap', 'bag', 'clued', 'killed', 'told', 'endDay']) delete p[k]; return Object.assign(p, person(o.id), old || {}, { night: n + 1, ret: o.ret, asked: new Set() }); });
   const tl = ids.length ? story.roll(G, come) : null; for (const id of ids) { const t = tl(id); if (t !== undefined) makeFake(G.ppl[id], t); }   // null：三端破綻都不顯，只能靠鹽茶、問話和白天慢慢看
   (async () => { for (const i of ids) try { await loadActor(i, texCap()); } catch { } })();   // 一位一位先下載；真的要用時還沒好，叩門前會等
@@ -150,24 +150,30 @@ async function knock(p, i) {
   clearFigs(); hud(i); st.street.setDoor(0); V.shut(); let a, w = setTimeout(() => say('', '雨聲裡，有腳步聲慢慢靠近。'), 1200); for (;;) { try { a = await loadActor(p.id, texCap()); break; } catch (e) { console.error(e); clearTimeout(w); await new Promise(r => { say('', '角色模型下載失敗，請檢查網路。'); acts([{ t: '重新下載', f: () => { acts([]); r(); } }]); }); } } clearTimeout(w); hideDialog();
   p.f = put(st.street.sc, a); a.group.position.set(0, 0, OUT); a.group.rotation.y = 0; a.glow(2.0); a.update(0, .5); p.h = a.headAt(new THREE.Vector3()).y; a.look = cp; a.lookMax = .9; auto.hold(1.5);
   await sleep(900); SFX.knock(); for (const d of [0, 320, 320]) setTimeout(() => shake = .03, d); await say('', '叩、叩、叩。', true); if (p.ret === 'ghost') { SFX.sting(); await say('', story.T.masterKnock.knock.replace(/\{n\}/g, P[p.id].name).replace('已經死了', p.was === '死在門外' ? '早就死在門外了' : '已經死了'), true); }
-  SFX.door(); SND.one('gate', null, 0, 0, .5); V.guest(p, { k: 1.7 }); a.play('bow', 0); await tween(1.3, k => st.street.setDoor(k)); tween(Math.max(.3, a.len('bow') - 1.6), () => { }).then(() => { if (p.f === a && a.move === 'bow') a.play('idle', .5); }); const done = new Promise(r => p.done = r); door(p); say(P[p.id].name, story.knock(p)); truth.met(p); tip(p.ret ? 'back' : P[p.id].pass ? 'pass' : ['door', 'salt', 'sly'][i]); const open = await done; for (const k of ['door', 'salt', 'sly', 'back', 'pass']) closeTip(k); hideDialog(); lampOn = 0; a.eyes(0);
+  SFX.door(); SND.one('gate', null, 0, 0, .5); V.guest(p, { k: 1.7 }); a.play('bow', 0); await tween(1.3, k => st.street.setDoor(k)); tween(Math.max(.3, a.len('bow') - 1.6), () => { }).then(() => { if (p.f === a && a.move === 'bow') a.play('idle', .5); }); const done = new Promise(r => p.done = r); door(p); say(P[p.id].name, story.knock(p)); truth.met(p); tip(p.ret ? 'back' : P[p.id].pass ? 'pass' : ['door', isRule(G, 'salty') ? '' : 'salt', 'sly'][i]); const open = await done; for (const k of ['door', 'salt', 'sly', 'back', 'pass']) closeTip(k); hideDialog(); lampOn = 0; a.eyes(0);
   if (open) { view([.72, 1.5, 1.7], [-.1, 1.15, -1], 40, { k: 1.8 }); await say('', `你拉開門閂。\n${P[p.id].name}跨過門檻，走進了歸雁樓。`, true); if (p.ret === 'ghost') await say('', story.T.masterKnock.admitted.split('\n').slice(1).join('\n') || story.T.masterKnock.admitted, true); hideDialog(); const v = Math.max(.6, ACTORS[p.id].pace * 1.35), D = 1.9; a.look = null; a.walk = v; await Promise.all([tween(D / v, k => { a.group.position.z = OUT + D * k; }, k => k), sleep(Math.max(300, D / v * 1000 - 900)).then(() => fade(1, .8))]); }
   else { a.look = cp; SFX.door(); V.shut({ k: 1.6 }); await tween(.9, k => st.street.setDoor(1 - k)); G.shut = (G.shut || 0) + 1; await say('', p.ret === 'ghost' ? story.T.masterKnock.refused : '你沒有開門。\n門外靜了很久，腳步聲才慢慢遠去。', true); if (p.ret === 'ghost') { p.st = 'dead'; const t = story.remember(); hideDialog(); if (t) await narrate([t]); } await fade(1, .5); }
   p.f = null; hideDialog(); clearFigs(); a.reset(); st.street.setDoor(0); V.shut({ cut: 1 }); if (i < G.g.length - 1) { await sleep(350); await fade(0, .8); }
 }
 function door(p) {
   const n = P[p.id].name; acts([{ t: '查看路引', f: async () => { await panel(docHtml(p), 'paper'); } }, { t: '查看雙手', f: () => hands(p) }, { t: '問話', f: () => ask(p) },
-  p.lampUp ? { t: '放下燈', f: () => { p.lampUp = false; lampOn = 0; p.f.eyes(0); V.guest(p); door(p); } } : { t: p.lamp ? '再舉燈照臉' : `舉燈照臉（燈油 ${G.oil}）`, off: !p.lamp && !G.oil, f: () => lamp(p) }, { t: `奉鹽茶（鹽 ${G.salt}）`, off: p.salted || !G.salt, f: () => salt(p) }, ...(G.mirror || p.mir ? [{ t: p.mir ? '照銅鏡（照過了）' : '照銅鏡', off: p.mir || !G.mirror, f: async () => { acts([]); await errand.mirror(p); door(p); } }] : []), ...(dog.label() ? [{ ...dog.label(), f: async () => { await dog.sniff(p); V.guest(p); door(p); } }] : []),
+  p.lampUp ? { t: '放下燈', f: () => { p.lampUp = false; lampOn = 0; p.f.eyes(0); V.guest(p); door(p); } } : { t: p.lamp ? '再舉燈照臉' : `舉燈照臉（燈油 ${G.oil}）`, off: !p.lamp && !G.oil, f: () => lamp(p) }, { t: `奉鹽茶（鹽 ${G.salt}）`, off: p.salted || !G.salt, f: () => salt(p) }, ...(G.mirror || p.mir ? [{ t: p.mir ? '照銅鏡（照過了）' : mirOff() ? story.T.mirrorUsed : '照銅鏡', off: p.mir || !G.mirror || mirOff(), f: async () => { acts([]); await errand.mirror(p); door(p); } }] : []), ...(dog.label() ? [{ ...dog.label(), f: async () => { await dog.sniff(p); V.guest(p); door(p); } }] : []),
   { t: '開門放行', c: 'yes', e: 1, f: () => sure(p, true) }, { t: '拒之門外', c: 'no', e: 1, f: () => sure(p, false) }]);
 }
+const mirOff = () => isRule(G, 'mirror') && G.mirN === G.day;   // 照鏡不碎的那一局，一夜只能照一次
 function sure(p, o) { acts([{ t: o ? `讓${P[p.id].name}進門` : `把${P[p.id].name}擋在門外`, c: o ? 'yes' : 'no', f: () => { p.in = o; p.st = o ? 'in' : 'refused'; p.lampUp = false; acts([]); p.done(o); } }, { t: '再想想', f: () => door(p) }]); say('', o ? '開了門，就不能反悔了。' : '雨很大。'); }
 async function lamp(p) {
   const F = p.f; if (!p.lamp) { G.oil--; p.lamp = true; hud(G.g.indexOf(p)); } p.lampUp = true; SFX.lamp(); lampOn = 1; lampAt.set(0, p.h - .06, -.82); view([0, p.h + .02, -.42], [0, p.h - .15, OUT], 36, { k: 2.4, par: .8 }); acts([]);
   if (p.fake && p.tell === 'eye') { const t = G.tells.eye, c = t.color.map(c => (c / 255) ** 2.2), m = { iris: 0, slit: 1, blank: 2 }[t.mode]; tween(1.6, k => F.eyes(p.lampUp ? k : 0, c, m)); }
-  await say('', P[p.id].blind ? '你把油燈湊近。白紗遮著她的眼睛，什麼也照不出來。' : '你把油燈湊近，火光照亮了那張臉。（移動滑鼠可以移動燈火）'); door(p);
+  await say('', P[p.id].blind ? '你把油燈湊近。白紗遮著她的眼睛，什麼也照不出來。' : '你把油燈湊近，火光照亮了那張臉。（移動滑鼠可以移動燈火）', p.fake && isRule(G, 'fire')); if (p.fake && isRule(G, 'fire')) await flinch(p, F); door(p);
 }
-async function salt(p) { G.salt--; p.salted = true; hud(G.g.indexOf(p)); acts([]); await say('', '你遞出一碗鹽茶。', true); if (p.fake && Math.random() < .7) await say(P[p.id].name, rnd(['……不渴。', '（接過碗，沒有喝，又遞了回來。）', '茶涼了。我不喝涼的。'])); else await say(P[p.id].name, rnd(['（一口氣喝乾）呼……活過來了。', '多謝掌櫃，鹹了點，不過暖和。', '（小口小口喝完了）謝謝。'])); door(p); }
-function ask(p) { const bk = story.askBack(p); acts([...(bk ? [{ t: bk.q, off: p.asked.has('b'), f: async () => { p.asked.add('b'); acts([]); await say('掌櫃', '上回的事，你還記得嗎？'); await sleep(450); await say(P[p.id].name, bk.a()); ask(p); } }] : []), ...P[p.id].questions.map((q, i) => ({ t: q.q, off: p.asked.has(i), f: async () => { p.asked.add(i); acts([]); await say('掌櫃', q.q); await sleep(450); await say(P[p.id].name, p.fake ? q.fake : q.real); ask(p); } })), { t: '不問了', f: () => door(p) }]); }
+// 怕火的那一局：火一湊近，畫皮往後一縮、舉手擋臉
+async function flinch(p, F) {
+  const Y = yearOf(G), z = F.group.position.z; acts([]); try { await F.fake(); } catch (e) { console.error(e); } const lf = F.look; F.look = null; SND.one('fire', null, 0, 0, .8); SFX.sting(); if (F.fk) F.play('flinch', .06); tween(.32, k => F.group.position.z = z - .30 * k); shake = .02; for (const v of [.35, 1.25, .5, 1]) { lampOn = v; await sleep(70); }
+  await sleep(260); await say('', Y.flinch.replace(/\{n\}/g, P[p.id].name), true); note(p, Y.note); F.play('idle', .5); F.look = lf; tween(.7, k => F.group.position.z = z - .30 * (1 - k));
+}
+async function salt(p) { G.salt--; p.salted = true; hud(G.g.indexOf(p)); acts([]); await say('', '你遞出一碗鹽茶。', true); if (p.fake && !isRule(G, 'salty') && Math.random() < .7) await say(P[p.id].name, rnd(['……不渴。', '（接過碗，沒有喝，又遞了回來。）', '茶涼了。我不喝涼的。'])); else await say(P[p.id].name, rnd(['（一口氣喝乾）呼……活過來了。', '多謝掌櫃，鹹了點，不過暖和。', '（小口小口喝完了）謝謝。'])); door(p); }
+function ask(p) { const bk = story.askBack(p); acts([...(bk ? [{ t: bk.q, off: p.asked.has('b'), f: async () => { p.asked.add('b'); acts([]); await say('掌櫃', '上回的事，你還記得嗎？'); await sleep(450); await say(P[p.id].name, bk.a()); ask(p); } }] : []), ...P[p.id].questions.map((q, i) => ({ t: q.q, off: p.asked.has(i), f: async () => { p.asked.add(i); acts([]); await say('掌櫃', q.q); await sleep(450); await say(P[p.id].name, p.fake && !(isRule(G, 'mimic') && Math.random() < .6) ? q.fake : q.real); ask(p); } })), { t: '不問了', f: () => door(p) }]); }
 async function hands(p) {
   acts([]); const d = P[p.id], mk = D.hand.marks[p.id], bad = p.fake && p.tell === 'hand', id = bad ? G.tells.hand.id : mk ? mk.img : 6, up = p.lampUp; p.lampUp = false; lampOn = 0; p.f.eyes(0); let m;
   try { m = await loadHands(d.hands, id); } catch { toast('手部模型下載失敗，請再試一次。'); return door(p); }

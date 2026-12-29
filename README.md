@@ -2,7 +2,7 @@
 
 這個版本庫現在放的是 3D 版。原本的 2D 電腦版（到 v0.9.13）在歷史紀錄裡，取回方式：`git checkout 89500f8 -- game`。手機版在另一個版本庫 `LouKe_mobile`，沒有變動。
 
-`tools/build_*.cjs` 和 `tools/model/passer_face.py` 要讀原作的 `story.js` 與 `assets/`。需要重新產生台詞或過路客的臉時，把這個專案放在手機版專案底下的 `louke3d/` 再執行；平常玩和改 3D 版不需要。
+`tools/build_*.cjs` 和 `tools/model/passer_face.py` 要讀原作的 `story.js` 與 `assets/`。需要重新產生台詞或過路客的臉時，把這個專案放在手機版專案底下的 `louke3d/` 再執行；平常玩和改 3D 版不需要。`build_story.cjs` 也可以用 `SRC=手機版專案的路徑 node tools/build_story.cjs`。
 
 瀏覽器限制 3D 程式不能直接雙擊 `index.html` 開啟，需要本機伺服器。Windows 裝好 Python 後，雙擊 `start.bat` 即可。
 
@@ -22,6 +22,7 @@
 - 四層真相在 `js/truth.js`：疑點從閒聊、住客簿、香灰、巡樓等處撿來，湊夠就往下查；秦嬸、沈姑娘、葉姑娘、王嫂各有一場戲，查到第四層時第十二夜改由門主來叩門，有四種結局。亂葬崗場景和沒有臉的人在 `js/grave.js`。
 - 鎮上：按大堂的大門會打開霜渡鎮地圖（`js/map.js`，用原作的地圖），選了地方、讀條跑完就到。五個區域各自獨立：市集和渡口在 `js/town.js`，城隍廟、縣衙在 `js/civic.js`，亂葬崗在 `js/hill.js`，後三處的門前場景和路牌在 `js/fronts.js`。活動在 `js/errand.js`（小七、餛飩攤、猜碗、余老篙、釣魚、第十天最後一班船）和 `js/shrine.js`。台詞在 `js/errand_data.js`，由 `tools/build_story.cjs` 產生。
 - 過路客在 `js/passers.js`：第三夜起每晚補幾位，姓名、籍貫、來意、長相、衣色隨機，只住一晚，睡灶房地鋪。原作的句子在 `js/passer_data.js`，`WHY` 是新寫的閒聊、跟蹤、行李文字。三個模型共用（`pm`、`pf`、`py`），`ACTORS[代號].src` 指到檔名。
+- 每局隨機規則在 `js/rules.js`（`yearOf`、`isRule`）：開局抽一條存在 `G.rule`，不會跟上一局重複，寫在告示最後和住客簿最上面。句子出自原作。畏火時畫皮的動作是 `models/fake/角色.bin` 裡的 `flinch`，由 `python tools/model/fakeclip.py 角色 flinch` 補上。
 - 叩門突發事件在 `js/events.js`：宵禁、暴雨、渡口開半天船、潰兵、安靜的夜，機率和句子出自原作。`TALK` 是 3D 版新寫的對話；潰兵上門有三個選項（給吃的、請韓捕快、頂住門）。官兵 `bg`、潰兵 `bx` 的模型在 `tools/model/soldier.py`。
 
 - 畫皮在大堂裡大多看不出來，約三分之一會一直盯著你（`dtell: 'stare'`），其他要靠奉茶、打聽、旁聽、觀察找出來。
