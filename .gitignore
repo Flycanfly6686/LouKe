@@ -1,9 +1,7 @@
-# 打包好的試玩檔（從 game/ 重新打包即可）
-*.zip
+# 壓縮過的模型：由 tools/pack_models.mjs 從 .glb 產生
+models/*.mdl
 
 # 可重新產生的中間檔
-暫存/
-game/assets/_debug/
 __pycache__/
 *.pyc
 
@@ -11,16 +9,3 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
-
-# 手機版打包輸出（python mobile/build_mobile.py 重新產生）
-mobile/dist/
-tools/_manual_tmp/
-
-# 測試工具的輸出（python tools/check/sim.py、try.py 重新產生）
-tools/check/_out/
-
-# 電腦版 exe 打包（python desktop/build_desktop.py 重新產生）
-desktop/app/
-desktop/build/
-desktop/dist/
-desktop/node_modules/
