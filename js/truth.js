@@ -30,7 +30,7 @@ export function makeTruth(E, quest) {
   const met = p => { if (p.id === 'wang' && !p.ret) clue('wang'); };
   // 清晨：香灰上的腳印，還有第二層、第三層自己想通的時候
   function dawn(G) {
-    const tr = t0(), pg = []; if (!has('ash') && G.day >= 3 && rnd() < .4) { pg.push(`你讓阿福夜裡在二樓走廊撒了一層香灰。\n${T.ashLine}`.replace('你讓阿福', isIn(ppl('afu')) ? '你讓阿福' : '你')); clue('ash'); }
+    const tr = t0(), pg = []; if (!has('ash') && !G.ashN && G.day >= 6 && rnd() < .4) { pg.push(`你讓阿福夜裡在二樓走廊撒了一層香灰。\n${T.ashLine}`.replace('你讓阿福', isIn(ppl('afu')) ? '你讓阿福' : '你')); clue('ash'); }
     if (tr.layer === 1 && ready(1)) { tr.layer = 2; pg.push(...T.l2); } else if (tr.layer === 2 && tr.grave && !ok('qin') && tr.grave < G.day) { tr.layer = 3; pg.push(T.selfThird, ...T.l3); } if (tr.layer === 2 && !tr.grave && !tr.meng && ready(2)) { tr.meng = 1; pg.push(MENG); } return pg;
   }
   // 住客簿：自己的名字閃成別人的

@@ -44,18 +44,19 @@ export function makeNight(E) {
 
   // ---- 鋪床、把人放好 ----
   async function fill(id, q, l, r) {
-    if (id === 'woodshed') { for (const [p, a] of l) await E.seat1(q, p, a, q.navs[0]); return; } const nv = r ? r.nav : q.navs[0], ang = r?.ang || 0, M = X.mats(), beds = N.beds[id] = []; const all = SLEEP[id] ? abed(id).slice(0, SLEEP[id].length) : [];
+    if (id === 'woodshed') { for (const [p, a] of l) await E.seat1(q, p, a, r ? r.nav : q.navs[0]); return; } const nv = r ? r.nav : q.navs[0], ang = r?.ang || 0, M = X.mats(), beds = N.beds[id] = []; const all = SLEEP[id] ? abed(id).slice(0, SLEEP[id].length) : [];
     all.forEach((p, i) => {
       const s = SLEEP[id][i], got = l.find(o => o[0] === p), out = !got || isOut(p); let tall = 1.6; const w = r ? r.w(s.x, s.z) : { x: s.x, z: s.z }, yaw = (s.f ? Math.PI : 0) + ang, y = nv.y + s.y, c = V(w.x, nv.y, w.z);
-      if (got && !out) { const a = got[1], n = new Sleeper(p, a, nv, c); putIn(q, n); a.update(0, .01); tall = a.headAt(vis).y + .10; const g = a.group; g.rotation.order = 'YXZ'; g.rotation.set(-Math.PI / 2, yaw, 0); g.position.set(w.x + Math.sin(yaw) * tall / 2, y + .13, w.z + Math.cos(yaw) * tall / 2); a.shut(p.wide ? -1 : 1); n.head = V(w.x - Math.sin(yaw) * tall * .42, y + .2, w.z - Math.cos(yaw) * tall * .42); n.foot = V(Math.sin(yaw), 0, Math.cos(yaw)); }
-      const b = bedding(M, r ? r.g : q.sc.sc, s, tall, i); b.set(!out); beds.push({ ...b, p, out, pos: V(w.x, y + .15, w.z), at: nv.push({ x: w.x - (id === 'kitchen' ? .6 : 0), z: w.z }, .5), lv: nv.y ? 'up' : 'dn' });
+      if (got && !out) { const a = got[1], n = new Sleeper(p, a, nv, c); putIn(q, n); const g = a.group; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); a.update(0, .01); tall = Math.max(.9, Math.min(1.85, a.headAt(vis).y + .10));   // 先放回地面站直再量身高：白天待過二樓的人，位置還留在樓上
+        g.rotation.order = 'YXZ'; g.rotation.set(-Math.PI / 2, yaw, 0); g.position.set(w.x + Math.sin(yaw) * tall / 2, y + .13, w.z + Math.cos(yaw) * tall / 2); a.shut(p.wide ? -1 : 1); n.head = V(w.x - Math.sin(yaw) * tall * .42, y + .2, w.z - Math.cos(yaw) * tall * .42); n.foot = V(Math.sin(yaw), 0, Math.cos(yaw)); }
+      const b = bedding(M, r ? r.g : q.sc.sc, s, tall, i); b.set(!out); beds.push({ ...b, p, out, pos: V(w.x, y + .15, w.z), d: s.d, at: nv.push(s.d ? { x: w.x + s.d[0], z: w.z + s.d[1] } : { x: w.x - (id === 'kitchen' ? .6 : 0), z: w.z }, .5), lv: nv.y ? 'up' : 'dn' });
     });
     const ev = N.ev; if (ev && !ev.back && (ev.at === id || id === 'hall' && ev.at === 'up')) await cast(q, ev, r);
   }
   // 讓事件裡的人出現在現場
   async function cast(q, ev, r) {
     if (ev.n && q.npcs.includes(ev.n)) return; let a; try { a = await loadActor(ev.p.id, X.texCap()); if (ev.p.fake) await a.fake(); } catch (e) { console.error(e); if (ev.k !== 'calm') ev.p = null; ev.back = true; return; } if (N?.ev !== ev || ev.back) return;
-    let at = ev.k === 'take' ? null : spot(ev.at), nv = ev.at === 'up' ? E.navs.up : r ? r.nav : q.navs[0]; if (ev.door) { const d = E.pl.doors.find(d => d.b === ev.at), s = .62 * d.dir; at = d.ax === 'x' ? { x: d.x + s, z: d.z } : { x: d.x, z: d.z + s }; at.ry = Math.atan2(F.x - at.x, F.z - at.z); if (d.open < 1) { d.tgt = 1; SND.one('open', d.x, d.y + 1, d.z, .7); } } else if (ev.k === 'take') { const b = N.beds[ev.at]?.find(b => b.p === ev.v), up = r.y > 0, p = nv.push({ x: b.pos.x + (up ? .1 : -.75), z: b.pos.z + (up ? .72 : 0) }, .2); at = { ...p, ry: Math.atan2(b.pos.x - p.x, b.pos.z - p.z) }; }
+    let at = ev.k === 'take' ? null : spot(ev.at), nv = ev.at === 'up' ? E.navs.up : r ? r.nav : q.navs[0]; if (ev.door) { const d = E.pl.doors.find(d => d.b === ev.at), s = .62 * d.dir; at = d.ax === 'x' ? { x: d.x + s, z: d.z } : { x: d.x, z: d.z + s }; at.ry = Math.atan2(F.x - at.x, F.z - at.z); if (d.open < 1) { d.tgt = 1; SND.one('open', d.x, d.y + 1, d.z, .7); } } else if (ev.k === 'take') { const b = N.beds[ev.at]?.find(b => b.p === ev.v), up = r.y > 0, p = nv.push(b.d ? { x: b.pos.x + b.d[0], z: b.pos.z + b.d[1] } : { x: b.pos.x + (up ? .1 : -.75), z: b.pos.z + (up ? .72 : 0) }, .2); at = { ...p, ry: Math.atan2(b.pos.x - p.x, b.pos.z - p.z) }; }
     const n = ev.n = putIn(q, new Cast(ev.p, a, nv, at, ev)); if (ev.k === 'take') { a.fk?.set(1); a.play(a.fk ? 'lurk' : 'idle', 0); } else if (ev.k === 'calm') a.play(['cry2', 'cry', 'worry', 'read', 'look2', 'sweat', 'stroke', 'pain', 'eat', 'cross', 'peer', 'whisk', 'idle'].find(m => a.len(m)), 0); else a.play('idle', 0); a.glow(.06); E.blob(n);
   }
 

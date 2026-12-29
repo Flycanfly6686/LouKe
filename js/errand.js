@@ -7,11 +7,12 @@ import { AT, QUAY, WATER, PIER } from './town.js';
 import { rule, isRule, priceOf } from './rules.js';
 import YR from './story_data.js';
 import { tip } from './tips.js';
+import { ASHMAX } from './ash.js';
 import SND from './sound.js';
 
 export const FOLK = { xiaoqi: { name: '小七', fullName: '貨郎　小七' }, yu: { name: '余老篙', fullName: '渡口船夫　余老篙' }, wen: { name: '老溫', fullName: '城隍廟祝　老溫' }, zou: { name: '鄒主簿', fullName: '縣衙主簿　鄒主簿' }, meng: { name: '孟婆子', fullName: '看墳人　孟婆子' }, pm: { name: '過客（男）', fullName: '戴斗笠的過路客', fk: 1 }, pf: { name: '過客（婦人）', fullName: '披斗篷的婦人', fk: 1 }, py: { name: '過客（女子）', fullName: '披斗篷的年輕女子', fk: 1 }, bg: { name: '官兵', fullName: '宵禁巡街的官兵' }, bx: { name: '潰兵', fullName: '北邊退下來的潰兵' }, heizi: { name: '黑子', fullName: '後院撿回來的狗　黑子' } };
 const TOWN = ['market', 'ferry', 'temple', 'yamen', 'grave']; const rnd = Math.random, one = a => a[rnd() * a.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z), sleep = ms => new Promise(r => setTimeout(r, ms));
-const GOODS = ['lock', 'talisman', 'peach', 'salt', 'oil', 'mirror', 'mugwort'], KEY = { salt: 'buySalt', oil: 'buyOil' }, SAY = { salt: '今夜多一份鹽茶。', oil: '今夜多照一次臉。', mugwort: '入夜時點上，今晚畫皮不敢動手。', mirror: '叩門時照一下，畫皮在鏡中沒有臉。照到畫皮，鏡子會裂。' };
+const GOODS = ['lock', 'talisman', 'peach', 'salt', 'oil', 'ash', 'mirror', 'mugwort'], KEY = { salt: 'buySalt', oil: 'buyOil' }, SAY = { ash: D.items.ash.desc, salt: '今夜多一份鹽茶。', oil: '今夜多照一次臉。', mugwort: '入夜時點上，今晚畫皮不敢動手。', mirror: '叩門時照一下，畫皮在鏡中沒有臉。照到畫皮，鏡子會裂。' };
 const FISH = { crucian: '鯽魚', carp: '鯉魚', eel: '鰻魚', catfish: '鯰魚', coins: '一串銅錢', sandal: '一隻破草鞋', paper: '泡爛的紙錢', shoe: '一隻紅繡鞋' }, BAIT = 10, FED = 1.4;
 
 export function makeErrand(E, quest) {
@@ -43,7 +44,7 @@ export function makeErrand(E, quest) {
   }
   async function chat(id) { const t = today(), l = D.people[id].chat, i = t.chat[id] = (t.chat[id] || 0) + 1; t.chatted[id] = 1; await L([[id, l[(i - 1) % l.length]]]); if (id === 'xiaoqi' && i === l.length) E.truth.clue('xiaoqi'); }
   async function shop() {
-    const G = g(), t = today(); for (;;) { const l = GOODS.map(k => ({ k, n: D.items[k].name, c: priceOf(G, k, D.items[k].price), have: k === 'mugwort' ? 0 : G[KEY[k] || k] || 0 })), o = await E.ask1('小七', `「都是好東西，不二價！」\n${l.slice(-2).map(o => `${o.n}：${o.k === 'mirror' && isRule(G, 'mirror') ? YR.mirrorDesc.replace('照到畫皮時鏡子會裂。', '') : SAY[o.k]}`).join('\n')}`, [...l.map(o => ({ t: `${o.n}（${o.c} 文${o.k === 'mugwort' ? G.mug === G.day ? '，買過了' : '' : `，有 ${o.have}`}）`, off: G.coins < o.c || o.k === 'mugwort' && G.mug === G.day || o.k === 'mirror' && o.have, v: o })), { t: '不用了', e: 1, v: null }]); if (!o) return; SND.one('coin'); G.coins -= o.c; if (o.k === 'mugwort') { G.mug = G.day; toast('今晚入夜時，會把艾草點上'); } else G[KEY[o.k] || o.k] = (G[KEY[o.k] || o.k] || 0) + 1; E.hud(); } void t;
+    const G = g(), t = today(); for (;;) { const l = GOODS.map(k => ({ k, n: D.items[k].name, c: priceOf(G, k, D.items[k].price), have: k === 'mugwort' ? 0 : G[KEY[k] || k] || 0 })), o = await E.ask1('小七', `「都是好東西，不二價！」\n${l.slice(-3).map(o => `${o.n}：${o.k === 'mirror' && isRule(G, 'mirror') ? YR.mirrorDesc.replace('照到畫皮時鏡子會裂。', '') : SAY[o.k]}`).join('\n')}`, [...l.map(o => ({ t: `${o.n}（${o.c} 文${o.k === 'mugwort' ? G.mug === G.day ? '，買過了' : '' : `，有 ${o.have}`}）`, off: G.coins < o.c || o.k === 'mugwort' && G.mug === G.day || o.k === 'mirror' && o.have || o.k === 'ash' && o.have >= ASHMAX, v: o })), { t: '不用了', e: 1, v: null }]); if (!o) return; SND.one('coin'); G.coins -= o.c; if (o.k === 'mugwort') { G.mug = G.day; toast('今晚入夜時，會把艾草點上'); } else G[KEY[o.k] || o.k] = (G[KEY[o.k] || o.k] || 0) + 1; E.hud(); } void t;
   }
 
   // ---------- 餛飩攤的閒話 ----------
