@@ -1,5 +1,4 @@
-// 叩門前的突發事件：宵禁、暴雨、渡口開船、潰兵、安靜的夜。句子和規則出自原作，街上的場面是 3D 版加的。
-// TALK 是新寫的對話和選項，作者還沒看過：DRAFT 是 false 時遊戲裡不會出現，只用原作的句子
+// 叩門前的突發事件：宵禁、暴雨、渡口開船、潰兵、安靜的夜。句子和規則出自原作，街上的場面、TALK 的對話和選項是 3D 版加的
 import * as THREE from 'three';
 import S from './story_data.js';
 import { loadActor, ACTORS } from './actor.js';
@@ -11,7 +10,6 @@ import SND from './sound.js';
 const rnd = Math.random, one = a => a[rnd() * a.length | 0], V3 = (x, y, z) => new THREE.Vector3(x, y, z), LAST = 11, D = S.doorEvents, TXT = Object.fromEntries(D.list.map(e => [e.id, e.text.split('\n')]));
 // 同一個模型要同時站好幾個人：各給一個代號、不同高矮和衣色
 for (const [id, src, h, t] of [['bg1', 'bg', 1.02, 0], ['bg2', 'bg', .97, 0], ['bg3', 'bg', 1, 0], ['bx1', 'bx', 1, 0], ['bx2', 'bx', .96, [.8, .95, 1.0]], ['bx3', 'bx', 1.03, [1.0, .86, .8]], ['pfx', 'pf', 1.06, 0]]) ACTORS[id] = { ...ACTORS[src], src, h, ...(t ? { tint: t } : {}) };
-export const DRAFT = { on: false };
 const TALK = {
   bg: ['宵禁！把門關上，燈火收了！', '城外不平靜。今夜誰在街上走，一律當奸細辦。'], call: '外頭有人一路喊過來。', yu: '掌櫃的，水退了一點。明天開半天船。\n要走的，趁早。',
   bang: '門板被人從外頭砸得直響。', bx: ['掌櫃的……開開門。給口吃的就好，我們三天沒吃東西了。', '北邊沒了。守不住的，都沒了。'], thanks: '（他把餅掰成三塊，自己拿了最小的那一塊。）',
@@ -49,8 +47,8 @@ export function makeEvents(E) {
   const SC = {
     async curfew() {
       const l = await Promise.all([add('bg1', -.15, -12.5, 0, 'march'), add('bg2', .75, -13.8, 0, 'walk'), add('bg3', -.95, -14.2, 0, 'march')]); flame(l[0]); flame(l[2]); SND.one('gong', null, 0, 0, .8); await fade(0, 1); await say('', TXT.curfew[0].split('。')[0] + '。', true); X.hideDialog(); SND.one('gate', null, 0, 0, .4); await door(.34); slit(0, -7);
-      const mv = [go(l[0], -.05, -2.35, 1.15, 'march'), go(l[1], .85, -3.5, 1.12, 'walk'), go(l[2], -.80, -3.7, 1.12, 'march')]; SND.one('gong', 0, 1, -6, .9); await Promise.all(mv); l[1].play('idle', .4); l[2].play('torch', .4); l[0].play('halt', .3); l[0].look = X.cp; slit(0, -2.4, 1.42); if (DRAFT.on) { await who('官兵', TALK.bg[0]); l[0].play('peer', .5); slit(0, -2.4, 1.40, { k: 2 }); await who('官兵', TALK.bg[1]); } else await say('', TXT.curfew[0].split('。').slice(1).join('。'), true); X.hideDialog(); l[0].look = null; await Promise.race([Promise.all([turn(l[0], Math.PI), turn(l[1], Math.PI), turn(l[2], Math.PI)]).then(() => Promise.all([go(l[0], -.2, -9, 1.15, 'march'), go(l[1], .8, -10, 1.15, 'walk'), go(l[2], -.9, -10, 1.15, 'march')])), sleep(2600)]);
-      await door(0, .8); SFX.door(); shut(); await say('', (DRAFT.on ? TXT.curfew[0].split('。').slice(1).join('。') + '\n' : '') + TXT.curfew[1], true);
+      const mv = [go(l[0], -.05, -2.35, 1.15, 'march'), go(l[1], .85, -3.5, 1.12, 'walk'), go(l[2], -.80, -3.7, 1.12, 'march')]; SND.one('gong', 0, 1, -6, .9); await Promise.all(mv); l[1].play('idle', .4); l[2].play('torch', .4); l[0].play('halt', .3); l[0].look = X.cp; slit(0, -2.4, 1.42); await who('官兵', TALK.bg[0]); l[0].play('peer', .5); slit(0, -2.4, 1.40, { k: 2 }); await who('官兵', TALK.bg[1]); X.hideDialog(); l[0].look = null; await Promise.race([Promise.all([turn(l[0], Math.PI), turn(l[1], Math.PI), turn(l[2], Math.PI)]).then(() => Promise.all([go(l[0], -.2, -9, 1.15, 'march'), go(l[1], .8, -10, 1.15, 'walk'), go(l[2], -.9, -10, 1.15, 'march')])), sleep(2600)]);
+      await door(0, .8); SFX.door(); shut(); await say('', TXT.curfew[0].split('。').slice(1).join('。') + '\n' + TXT.curfew[1], true);
     },
     async flood() {
       const sc = st.street.sc; if (!vis.flood) { const r = makeRain(1500, -5, 5, -26, -.9), m = riverMat(), w = new THREE.Mesh(new THREE.PlaneGeometry(9, 60).rotateX(-Math.PI / 2), m); w.position.set(0, .02, -30.6); const fl = []; for (const [f, x] of [[k => k.basket(0, 0, 1.1), -1.2], [k => k.box('plank', 1.3, .06, .3, 0, .03, 0), .9], [k => k.barrel(0, 0, .8), .3], [k => k.jar(0, 0, 0, .9, 'clay', true), -.5]]) { const q = new Kit(X.mats()); f(q); const o = q.build(); o.userData.x = x; fl.push(o); sc.add(o); } const bolt = new THREE.DirectionalLight(0xcafff0, 0); bolt.position.set(-3, 12, -14); bolt.target.position.set(0, 0, -3); sc.add(r, w, bolt, bolt.target); vis.flood = { r, w, m, fl, bolt, all: [r, w, ...fl, bolt] }; }
@@ -58,12 +56,11 @@ export function makeEvents(E) {
       const bolt = async () => { F.bolt.intensity = 7; await sleep(90); F.bolt.intensity = 9; await sleep(260); SND.one('thunder', null, 0, 0, 1); X.jolt(.25); }; F.m.uniforms.fogD.value = .030; F.m.uniforms.k.value = 1.9; try { SND.one('thunder', null, 0, 0, .7); await fade(0, 1); SND.one('gate', null, 0, 0, .4); await door(.62); slit(0, -7, .9); await sleep(900); await bolt(); await sleep(500); await say('', TXT.flood[0], true); await sleep(200); bolt(); await say('', TXT.flood[1] + '\n（明天去不了渡口。）', true); } finally { tw.delete(step); } SFX.door(); await door(0, .7);
     },
     async ferry() {
-      const a = await add('yu', -.5, -9, 0, 'walk'); await fade(0, 1); if (DRAFT.on) await say('', TALK.call, true); else await sleep(500); X.hideDialog(); SND.one('gate', null, 0, 0, .4); await door(.5); slit(-.1, -5); await go(a, -.02, -1.95, 1.05, 'walk'); a.play('idle', .4); a.look = X.cp; slit(0, -1.95, 1.32); if (DRAFT.on) await who('余老篙', TALK.yu); else await say('', TXT.ferry[0], true); a.play('wave', .4); await sleep(700); X.hideDialog(); a.look = null; const w = go(a, 1.6, -9, 1.05, 'walk'); await Promise.race([w, sleep(2200)]); SFX.door(); await door(0, .8); shut(); if (DRAFT.on) await say('', TXT.ferry[0], true); await say('', TXT.ferry[1], true);
+      const a = await add('yu', -.5, -9, 0, 'walk'); await fade(0, 1); await say('', TALK.call, true); X.hideDialog(); SND.one('gate', null, 0, 0, .4); await door(.5); slit(-.1, -5); await go(a, -.02, -1.95, 1.05, 'walk'); a.play('idle', .4); a.look = X.cp; slit(0, -1.95, 1.32); await who('余老篙', TALK.yu); a.play('wave', .4); await sleep(700); X.hideDialog(); a.look = null; const w = go(a, 1.6, -9, 1.05, 'walk'); await Promise.race([w, sleep(2200)]); SFX.door(); await door(0, .8); shut(); await say('', TXT.ferry[0], true); await say('', TXT.ferry[1], true);
     },
     async deserters() {
       const G = g(), l = await Promise.all([add('bx1', .1, -13, 0, 'run'), add('bx2', -.8, -14.5, 0, 'run'), add('bx3', .9, -15.4, 0, 'run')]), hp = E.G.ppl.han, han = isIn(hp) && !hp.known; await fade(0, 1); await say('', TXT.deserters[0], true); X.hideDialog(); SFX.setDread(true); SND.one('gate', null, 0, 0, .4); await door(.30); slit(0, -7); const m = [go(l[0], .02, -1.6, 2.2, 'run'), go(l[1], -.85, -2.7, 2.1, 'run'), go(l[2], .95, -2.9, 2.1, 'run')]; await sleep(3000); SFX.door(); door(0, .35); shut({ k: 5 }); await Promise.all(m); l[0].play('bang', .2); l[1].play('look2', .4); l[2].play('idle', .4);
       for (let i = 0; i < 2; i++) { SFX.knock(); X.jolt(.35); await sleep(520); } const run = () => Promise.race([Promise.all(l.map((a, i) => { a.look = null; return go(a, [.4, -1, 1.2][i], -12, 2.1, 'run'); })), sleep(1900)]);
-      if (!DRAFT.on) { await sleep(600); SND.one('gate', null, 0, 0, .3); l[0].play('beg', .5); l[0].look = X.cp; await door(.34, .7); slit(0, -1.6, 1.34); await sleep(1600); l[0].play('look2', .4); await sleep(1300); SFX.setDread(false); await run(); SFX.door(); await door(0, .6); shut(); return say('', TXT.deserters[1], true); }
       await say('', TALK.bang, true); SND.one('gate', null, 0, 0, .3); l[0].play('beg', .5); l[0].look = X.cp; await door(.34, .7); slit(0, -1.6, 1.34); await who('潰兵', TALK.bx[0]); slit(-.75, -2.7, 1.3); await who('潰兵', TALK.bx[1]); slit(0, -1.6, 1.34);
       const c = await E.ask1('', '你要怎麼做？', [{ t: '從門縫遞些吃的出去（30 文）', c: 'yes', off: G.coins < 30, v: 'food' }, ...(han ? [{ t: '請韓捕快出面', v: 'han' }] : []), { t: '把門頂住，不出聲', e: 1, v: 'hold' }]); acts([]); SFX.setDread(false);
       if (c === 'food') { G.coins -= 30; SND.one('cloth'); await say('', TALK.thanks, true); l[0].play('bow', .4); const k = Math.min(2, (G.g || []).filter(p => p.fake).length), t = TALK.n[rnd() < .88 ? k : one([0, 1, 2].filter(i => i !== k))]; await who('潰兵', TALK.hint[0]); l[0].play('look2', .5); await who('潰兵', TALK.hint[1].replace('{t}', t)); X.hideDialog(); await Promise.race([Promise.all(l.map((a, i) => { a.look = null; return go(a, [.4, -1, 1.2][i], -9, .85, 'walk'); })), sleep(2200)]); }
@@ -72,7 +69,7 @@ export function makeEvents(E) {
       X.hideDialog(); SFX.door(); await door(0, .6); shut(); await say('', TXT.deserters[1], true);
     },
     async quiet() {
-      const a = await add('pfx', .25, -11.5, 0, 'idle', .9); await fade(0, 1.2); await say('', TXT.quiet[0], true); if (DRAFT.on) await say('', TALK.quiet, true); X.hideDialog(); SND.one('gate', null, 0, 0, .3); await door(.45, 1.8); slit(.1, -9, 1.25, { k: .8 }); await sleep(1200); if (DRAFT.on) await say('', TALK.quiet2, true); else await sleep(1500); X.hideDialog(); a.look = X.cp; await sleep(700); X.jolt(.6); SFX.sting(); a.group.visible = false; if (DRAFT.on) await say('', TALK.quiet3, true); else await sleep(1400); a.group.visible = true; SFX.door(); await door(0, .9); shut(); await say('', TXT.quiet[1], true);
+      const a = await add('pfx', .25, -11.5, 0, 'idle', .9); await fade(0, 1.2); await say('', TXT.quiet[0], true); await say('', TALK.quiet, true); X.hideDialog(); SND.one('gate', null, 0, 0, .3); await door(.45, 1.8); slit(.1, -9, 1.25, { k: .8 }); await sleep(1200); await say('', TALK.quiet2, true); X.hideDialog(); a.look = X.cp; await sleep(700); X.jolt(.6); SFX.sting(); a.group.visible = false; await say('', TALK.quiet3, true); a.group.visible = true; SFX.door(); await door(0, .9); shut(); await say('', TXT.quiet[1], true);
     }
   };
 

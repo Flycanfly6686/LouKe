@@ -22,7 +22,7 @@
 - 四層真相在 `js/truth.js`：疑點從閒聊、住客簿、香灰、巡樓等處撿來，湊夠就往下查；秦嬸、沈姑娘、葉姑娘、王嫂各有一場戲，查到第四層時第十二夜改由門主來叩門，有四種結局。亂葬崗場景和沒有臉的人在 `js/grave.js`。
 - 鎮上：按大堂的大門會打開霜渡鎮地圖（`js/map.js`，用原作的地圖），選了地方、讀條跑完就到。五個區域各自獨立：市集和渡口在 `js/town.js`，城隍廟、縣衙在 `js/civic.js`，亂葬崗在 `js/hill.js`，後三處的門前場景和路牌在 `js/fronts.js`。活動在 `js/errand.js`（小七、餛飩攤、猜碗、余老篙、釣魚、第十天最後一班船）和 `js/shrine.js`。台詞在 `js/errand_data.js`，由 `tools/build_story.cjs` 產生。
 - 過路客在 `js/passers.js`：第三夜起每晚補幾位，姓名、籍貫、來意、長相、衣色隨機，只住一晚，睡灶房地鋪。原作的句子在 `js/passer_data.js`，`WHY` 是新寫的閒聊、跟蹤、行李文字。三個模型共用（`pm`、`pf`、`py`），`ACTORS[代號].src` 指到檔名。
-- 叩門突發事件在 `js/events.js`：宵禁、暴雨、渡口開半天船、潰兵、安靜的夜，機率和句子出自原作。`TALK` 是還沒定稿的新對話，`DRAFT.on` 是 false 時不會出現。官兵 `bg`、潰兵 `bx` 的模型在 `tools/model/soldier.py`。
+- 叩門突發事件在 `js/events.js`：宵禁、暴雨、渡口開半天船、潰兵、安靜的夜，機率和句子出自原作。`TALK` 是 3D 版新寫的對話；潰兵上門有三個選項（給吃的、請韓捕快、頂住門）。官兵 `bg`、潰兵 `bx` 的模型在 `tools/model/soldier.py`。
 
 - 畫皮在大堂裡大多看不出來，約三分之一會一直盯著你（`dtell: 'stare'`），其他要靠奉茶、打聽、旁聽、觀察找出來。
 - 白天可以走到大堂、二樓、三間客房、灶房、後院、柴房。灶房看得到幾碗飯沒人動過，也就是樓裡有幾張畫皮；秦嬸在灶房，要買銅鎖、硃砂符去那裡找。
@@ -48,7 +48,7 @@
 
 城隍廟和縣衙的場景在 `js/civic.js`，亂葬崗在 `js/hill.js`，三處能做的事都在 `js/shrine.js`；黑子的行為在 `js/dog.js`，牠的四足模型由 `tools/model/dog.py` 產生（塑形、骨架、上色、動作自成一支）。
 
-網頁版用的是壓縮過的 `models/角色.mdl`（約原檔的三成七，`js/pack.js` 解開），由 `MESHOPT=套件資料夾 node tools/pack_models.mjs --check` 從 `.glb` 產生，不放進版本庫；沒有 `.mdl` 時遊戲會直接讀 `.glb`。
+網頁版用的是壓縮過的 `models/角色.mdl`（約原檔的三成七，`js/pack.js` 解開），由 `MESHOPT=套件資料夾 node tools/pack_models.mjs --check` 從 `.glb` 產生，一起放在版本庫裡，GitHub Pages 才不用下載大檔；改過模型要記得重新產生。沒有 `.mdl` 時遊戲會直接讀 `.glb`。
 
 `models/角色.glb` 是從頭雕出來的模型，含手指、眼皮等骨頭與 10～13 個動作，可直接匯入 Blender、Unity、Unreal。遊戲內由 `js/actor.js` 載入，門口、大堂、噩夢、結局和角色模型頁都用這一套，展示頁可以看動作、骨架與網格。記憶體裡最多留八位，太久沒看的會自動釋放。新增角色時，把 GLB 放進 `models/`，並在 `js/actor.js` 的 `ACTORS` 加一行。
 

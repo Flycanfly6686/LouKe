@@ -1,6 +1,3 @@
-# 壓縮過的模型：由 tools/pack_models.mjs 從 .glb 產生
-models/*.mdl
-
 # 可重新產生的中間檔
 __pycache__/
 *.pyc
