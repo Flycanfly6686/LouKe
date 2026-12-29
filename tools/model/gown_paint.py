@@ -26,7 +26,7 @@ def setup(g,face,cols,extra=None,patches=(),hc=(30,31,35),wx=1.,size=2560,dens={
     if gown.S.lm:   # 有五官定位的角色：先擺正
         sx=gown.S.ex; face=dict(face); g['EXY']=(450,520,2.6e-4); face['img']=rect(face['img'],gown.S.lm,sx,gown.S.fy,face.pop('mirror',None)); my=gown.S.fy[0][2]; face.setdefault('oval',MU('E',0,.808,.0660,.0980)[1:]); face.setdefault('feat',[MU('E',s*sx,.8125,.0245,.0150) for s in(1,-1)]+[MU('B',-.066,.826,.066,.850),MU('B',-.017,.755,.017,.80),MU('E',0,my,.030,.0125)]); face['bad']=[MU(*b) for b in face.get('bad',())]
         if 'dbg' in face: cv2.imwrite(face.pop('dbg'),face['img'])
-    cx,ey,u=g['EXY']; FM,FK,SK=art_map(face.pop('img'),cx,ey,u,**face); _A=SimpleNamespace(FM=FM,FK=FK,c={k:col(*v) if not isinstance(v,(int,float)) else v for k,v in cols.items()},extra=extra,patches=patches,head=g['PARTS']['head'][0],cap=g['PARTS']['cap'][0],bun=g.get('bun',gown.cap),bung=g.get('bung'))
+    cx,ey,u=g['EXY']; FM,FK,SK=art_map(face.pop('img'),cx,ey,u,**face); _A=SimpleNamespace(FM=FM,FK=FK,c={k:v if isinstance(v,(int,float)) else [col(*q) for q in v] if isinstance(v[0],tuple) else col(*v) for k,v in cols.items()},extra=extra,patches=patches,head=g['PARTS']['head'][0],cap=g['PARTS']['cap'][0],bun=g.get('bun',gown.cap),bung=g.get('bung'))
     K.SK=SK; K.FS=cv2.GaussianBlur(FM,(0,0),6); K.art_xy=lambda p:(cx+p[:,0]/u/wx,ey+(.8137-p[:,1])/u); K.over=shirt; K.eye=(gown.S.ex*wx,.8135); K.lidw,K.lidh=.0225,.0125; HC=col(*hc)
     g.update(paint=paint,HC=HC,SIZE=size,DENS={**dict(skirt=.78,legs=.3,mane=.6,orn=1.6,boots=.8,belt=1.2,veil=1.1,band=1.3,apron=1.),**dens},K=K,HAIR=lambda t:np.clip((t.astype(np.float32)@np.float32([.114,.587,.299]))[...,None]*(HC/max(HC@np.float32([.114,.587,.299]),1e-3)*.5+.5)*cut,0,255 if t.dtype==np.uint8 else 1).astype(t.dtype)); _A.HC=HC
 def skin_head(p,n):
@@ -36,6 +36,11 @@ def skin_head(p,n):
 def patch(v,p,X,Y,on,seed,q):   # 補丁：布塊＋一圈針腳
     cx,cy,hw,hh,a,c=q; c_,s_=np.cos(a),np.sin(a); u,w=(X-cx)*c_+(Y-cy)*s_,-(X-cx)*s_+(Y-cy)*c_; wob=.0022*(noise(u*90+seed,w*90,seed)-.5)*2; d=np.maximum(np.abs(u)-hw,np.abs(w)-hh)+wob; m=on&(d<0); wv=.5+.5*np.cos(u*900)*np.cos(w*900); v=np.where(m[:,None],col(*c)*(.62+.5*brush(p,1.4)+.08*wv[:,None]),v); e=np.where(np.abs(u)/hw>np.abs(w)/hh,w,u); tick=on*(np.abs(d+.0005)<.0042)*(np.cos(e*620)>.35)*.85; return v*(1-np.clip(on*line(d,.0011)*.85+tick,0,.9)[:,None])
 def grain(c,p,n,st,dk,fs): return c*(.45+.85*st[:,None])*(1-.75*np.clip(dk,0,1)[:,None])*(.4+.6*ao(p,n,fs))
+def embroider(v,u,t,m,cs):   # 纏枝小花：u 沿邊的長度（一格一朵），t 橫向 -1～1，m 哪裡要繡，cs（花、枝葉的顏色）
+    f=u-np.floor(u); wv=.42*np.sin(2*np.pi*u); vine=np.abs(t-wv)<.13; sg=np.where(f<.5,1,-1); g=np.where(f<.5,f-.25,f-.75); dx,dy=g*2.6,t-sg*.05-wv*.35; rr=np.hypot(dx,dy); an=np.arctan2(dx,dy); fl=(rr<.46*(.66+.34*np.abs(np.cos(an*2.5))))&(sg>0); eye=(rr<.13)&(sg>0); lf=((dx/.42)**2+((dy+.1*sg)/.22)**2<1)&(sg<0); k=np.clip(v.mean(1,keepdims=True)/.62,.45,1.)
+    for q,c in((vine|lf,cs[1]),(fl,cs[0]),(eye,col(206,160,84))): v=np.where((m&q)[:,None],c*k,v)
+    return v
+
 def paint(name,p,n):
     x,y,z=p.T; C=_A.c
     if _A.extra is not None:
@@ -53,6 +58,9 @@ def paint(name,p,n):
         f=np.where(cu,f*.35,f); v=cloth(c,p,n,f,ink,[shirt,skirt,_A.head],11,C.get('stain',.30)); v=v*(1-.35*ins[:,None]); st=ridge(noise(l*4+3,h*70+l*30,s*60))>.985; v=v*(1+.45*((st&(s0<.01)&~cu)[:,None])*np.float32([1.1,1.,.85]))
         if C.get('stitch'):   # 領緣的粗針腳
             e=(R|L)&(np.cos((y*1.0+x*.6)*330)>.25); v=v*(1-(e*np.where(R,line(r-.0065,.0010)+line(r-w+.0065,.0010),line(ll-.0065,.0010)+line(ll-w+.0065,.0010))*.75)[:,None])
+        if C.get('embr'):   # 繡邊：領口、袖口、衣襬
+            v=embroider(v,(y+x*.6)/.036,np.where(R,r,ll)/w*2-1,(R|L)&(b>-.003),C['embr']); v=embroider(v,np.arctan2(s,h)*1.5915,(l-(LE-S.cuff[0]))/S.cuff[0],cu&(b>-.003),C['embr'])
+            if S.jhem is not None: v=embroider(v,ang(p)*3.1831,(y-JHEM(p)-.030)/.014,(s0>-.004)&(np.abs(y-JHEM(p)-.030)<.014),C['embr'])
         for i,(k,sg,*q_) in enumerate(_A.patches):
             if k=='sleeve': v=patch(v,p,l,s,(np.sign(x)==sg)&(s0<.012)&(h>-.02),i*3.1,q_)
             if k=='body': v=patch(v,p,x,y,(np.sign(z+.01)==sg)&(s0>-.004)&~col_,i*3.1,q_)
@@ -61,6 +69,7 @@ def paint(name,p,n):
         a=ang(p); f=pleats(p); b=skirt0(p); g=noise(np.cos(a)*7+2,np.sin(a)*7+y*.8,y*1.2)[:,None]; g2=noise(np.cos(a)*15+7,np.sin(a)*15+y*.6,y*.9)[:,None]; sc,sa,sb=C['skirt'],C.get('skirt2',C['skirt']*1.22),C.get('skirt3',C['skirt']*.82); c=sc+(sa-sc)*sm(.30,.62,g); c=c+(sb-c)*sm(.58,.72,g2)*.8; ins=b<-.004; ink=line(y-HEM(p)-.012,.0013)*.5; under=0*x; ov=np.zeros(len(p),bool); grime=sm(S.hem+.29,S.hem+.01,y)*.45
         if S.over: O=OVER(p); ov=(b>.0036)&(y>O-.004); r=y-O; c=np.where(ov[:,None],C['over']*(.80+.62*g)*(1-.30*sm(.12,-.02,r))[:,None],c); ink=ink+ov*(line(r,.0035)*.9+line(r-.022-.01*g[:,0],.0011)*.4); under=(~ov)*sm(-.03,.0,r)*(r<.0)*.55
         v=cloth(c,p,n,f*C.get('fold',.92),np.clip(ink+under,0,1),[skirt,belt,shirt],13,.28)*(1-grime)[:,None]; st=ridge(noise(a*30,y*1.4+a*2,5.))>.975; v=v*(1+.7*(st&~ov)[:,None]*np.float32([1.1,1.,.85]))
+        if C.get('embr'): v=embroider(v,a*5.0930,(y-HEM(p)-.052)/.024,np.abs(y-HEM(p)-.052)<.026,C['embr'])
         for i,(k,sg,*q_) in enumerate(_A.patches):
             if k=='skirt': v=patch(v,p,x,y,np.sign(z)==sg,i*3.1,q_)
         return v*(1-.45*ins[:,None])

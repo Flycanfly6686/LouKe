@@ -11,6 +11,7 @@ export const rule = G => DIFF[G?.diff] || DIFF.normal;
 // fire 怕火、salty 鹽茶沒用、mimic 學舌、dog 怕狗、mirror 照鏡不碎
 export const yearOf = G => S.rules.find(r => r.id === G?.rule) || null, isRule = (G, id) => G?.rule === id;
 export const drawRule = last => { const l = S.rules.filter(r => r.id !== last); return l[Math.random() * l.length | 0].id; };
-// 怕火的那一局：燈油漲一倍，每夜也少一份（最少一份）
-export const oilOf = G => Math.max(1, rule(G).oil - isRule(G, 'fire')), priceOf = (G, k, c) => k === 'oil' && isRule(G, 'fire') ? c * 2 : c;
+// 怕火的那一局：燈油漲一倍，每夜也少一份（最少一份）。嗜鹽的那一局：鹽茶驗不出來，每夜多一份燈油，三端都沒破綻的畫皮也減半
+export const slyOf = G => rule(G).sly * (isRule(G, 'salty') ? .5 : 1);
+export const oilOf = G => Math.max(1, rule(G).oil - isRule(G, 'fire')) + isRule(G, 'salty'), priceOf = (G, k, c) => k === 'oil' && isRule(G, 'fire') ? c * 2 : c;
 export const NIGHTS = 12, NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];

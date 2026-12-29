@@ -5,7 +5,7 @@ import D from './data.js';
 import { makeFake, isIn, here, fakesIn, note, lockOpt } from './day.js';
 import { UPY, STATIONS } from './world.js';
 import { SLEEP } from './rooms.js';
-import { rule, NIGHTS, NUM } from './rules.js';
+import { rule, slyOf, NIGHTS, NUM } from './rules.js';
 import { tip } from './tips.js';
 import SND from './sound.js';
 
@@ -48,7 +48,7 @@ export function makeStory(E, quest) {
   // 今夜哪些人是畫皮、露哪一端破綻
   function roll(G, l) {
     const n = G.day, R = rule(G), out = []; for (const o of l) { const f = o.ret ? !!o.fake : o.id === G.master || rnd() < R.rate * (P[o.id].pass ? 1.1 : 1); if (f) out.push(o.id); } if (!n && !out.length) out.push(one(l).id);
-    const k = E.shuffle(['eye', 'hand', 'doc']); return id => { if (!out.includes(id)) return undefined; if (rnd() < (id === G.master ? .7 : R.sly)) return null; let i = k.findIndex(t => !(t === 'eye' && P[id].blind) && !(t === 'doc' && G.tells.doc.id === 'date' && n >= (BADDATE[id] ?? 99))); return i < 0 ? null : k.splice(i, 1)[0]; };
+    const k = E.shuffle(['eye', 'hand', 'doc']); return id => { if (!out.includes(id)) return undefined; if (rnd() < (id === G.master ? .7 : slyOf(G))) return null; let i = k.findIndex(t => !(t === 'eye' && P[id].blind) && !(t === 'doc' && G.tells.doc.id === 'date' && n >= (BADDATE[id] ?? 99))); return i < 0 ? null : k.splice(i, 1)[0]; };
   }
   const knock = p => p.ret === 'ghost' ? (mute(p) ? T.mute.ghostSpeak + '\n' : '') + one(T.masterKnock.lines) : p.ret && T.returns.special[p.id] && p.how === 'left' ? E.cond(T.returns.special[p.id].replace(/^叩、叩。\n/, '')) : p.ret ? one(T.returns.knock[p.ret === 'refused' ? 'refused' : 'left']).replace(/\{n\}/g, nm(p)) : P[p.id].knock;
   const askBack = p => p.ret && p.ret !== 'ghost' ? { q: T.returns.askLabel, a: () => one(T.returns[p.fake ? 'fake' : 'real'][p.ret]).replace(/\{n\}/g, nm(p)) } : null;

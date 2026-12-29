@@ -1,4 +1,4 @@
-# 葉姑娘（葉小蟬）：盲眼繡娘。白紗蒙眼、淡色長髮、左肩粗辮、寬袖長衫
+# 葉姑娘（葉小蟬）：盲眼繡娘。白紗蒙眼、淡色長髮、左肩粗辮、右側細辮、後髮帶、耳後布花、寬袖長衫（領口、袖口、下襬繡邊）
 import gown; from sculpt import *
 gown.setup(ex=.0345,hw=((.70,1.42),(.7215,1.36),(.735,1.28),(.7505,1.20),(.79,1.10),(.8137,1.075),(.865,1.05),(.95,1.02)),nose=.85,neck=(.0325,.0365),sh=(.113,.602,-.014),ua=.216,fa=.196,slim=.80,
  body=[(.668,.043,.014,-.070),(.650,.054,.024,-.078),(.628,.076,.040,-.083),(.605,.096,.053,-.086),(.57,.108,.071,-.087),(.53,.112,.083,-.085),(.48,.115,.086,-.086),(.42,.121,.089,-.091),(.36,.130,.095,-.098),(.30,.141,.103,-.108),(.24,.153,.113,-.119),(.18,.165,.124,-.130)],
@@ -19,6 +19,7 @@ def veil(p):   # 蒙眼白紗與兩側垂下的紗尾
         dc,u=curve(p,cv); w=np.interp(u,[0,.12,.5,1],[.008,.017,.032,.038]); cz=np.interp(y,cv[::-1,1],cv[::-1,2]); cx=np.interp(y,cv[::-1,1],cv[::-1,0]); s=np.sign(cv[-1][0]); n=norm(np.float32([s*.75,0,-.66])); tn=np.float32([.66*s,0,.75]); q=np.stack([x-cx,0*x,z-cz],-1); fo=.0055*np.sin((q@tn)*210+y*14)*np.clip(u*2.2,0,1); d=np.minimum(d,smax(smax(np.abs(q@n+fo)-.0026,np.abs(q@tn)-w,.002),np.maximum(cv[-1][1]+.018*(edge(q@tn*30,3.,1.)-.5)-y,y-.81),.001)*.8)
     return d
 BR=[(.074,.755,-.004),(.086,.700,.030),(.080,.640,.060),(.071,.575,.094),(.070,.52,.104),(.072,.465,.106)]
+BR2=[(-.076,.755,-.006),(-.087,.700,.026),(-.082,.640,.058),(-.074,.580,.088),(-.070,.530,.099),(-.070,.485,.101)]   # 右側細辮
 def hair():
     global HW; H=Hair(7); J=H.J
     for s in(1,-1):
@@ -27,7 +28,7 @@ def hair():
         for k in range(8): H.add(lock((s*(1.05+.24*k)+J(.05),.52+J(.05)),(s*(1.22+.25*k)+J(.05),-.80+J(.06)),.036,(.019,.0245,.012),n=13,thick=.24))
     for k in range(13): th=np.pi+(k-6)*.27; H.add(lock((th+J(.05),1.25),(th+J(.05),J(.08)),.038,(.012,.022,.019),n=13,thick=.24))
     for xy,w in [([(-.018,.884),(-.036,.850),(-.046,.80),(-.050,.75),(-.044,.70),(-.052,.655),(-.046,.60)],.0060),([(-.028,.880),(-.052,.84),(-.060,.79),(-.060,.74),(-.066,.68),(-.058,.63)],.0068),([(.012,.886),(.024,.862),(.023,.822)],.0042),([(-.008,.888),(-.024,.866),(-.024,.830),(-.030,.79)],.0040),([(.030,.880),(.050,.84),(.058,.79),(.056,.74),(.060,.69)],.0060)]: H.add(strand(hang(xy,.0125),w,.38,26),('hairR',) if xy[0][0]<0 and w>.005 else None,(.55,.9))
-    for k,(x1,ye,w) in enumerate([(.070,.60,.018),(.080,.64,.018),(.074,.56,.015)]):   # 右前側散髮
+    for k,(x1,ye,w) in enumerate([(.064,.655,.013),(.074,.67,.012)]):   # 右前側散髮
         X=[(-.079,.80-.01*k),(-.081,.74),(-.6*.079-.4*x1,.69),(-x1,.645),(-x1*1.02+J(.006),ye)]; P=[(x,y,front(x,y,.006)) for x,y in X]; P[0]=(P[0][0],P[0][1],.012-.012*k); P[1]=(P[1][0],P[1][1],.014-.010*k); H.add(strand(P,w,.32,22),('hairR',),(.3,.65))
     for ly,(n,w,yb,oz) in enumerate([(11,.026,.40,.0),(9,.028,.45,.008),(7,.026,.52,.014)]):
         for k in range(n):
@@ -35,13 +36,35 @@ def hair():
     for k in range(6): y=.80-.012*k; H.add(strand([(.080,y+.03,-.045+.010*k),(.084,y-.01,-.030+.008*k),(.080+.002*k,.735,-.010+.004*k),(.076,.700,.024)],.017,.4,16),None)
     c,w=braid(BR,.0135,3.6)
     for i,q in enumerate(c): H.add(rope(q,w*1.05,70),('hairL',),(.12,.45))
+    c,w=braid(BR2,.0092,4.6)
+    for i,q in enumerate(c): H.add(rope(q,w*1.05,64),('hairR',),(.12,.45))
+    e=np.float32(BR2[-1])
+    for k in range(6): a=k*.9; x=np.sin(a)*.008*(k/6+.3); H.add(strand([(e[0]+x*.2,e[1]+.010,e[2]),(e[0]+x*1.4,e[1]-.018,e[2]+.003*np.cos(a)),(e[0]+x*1.8,e[1]-.040,e[2]-.001),(e[0]+x*1.1,e[1]-.064+J(.008),e[2]-.003)],.008,.5,12),('hairR',),(-2,-1))
     e=np.float32(BR[-1]); z=lambda y:front(.072,y,.010)
     for k in range(9): a=k*.7; x=np.sin(a)*.013*(k/9+.3); H.add(strand([(e[0]+x*.2,e[1]+.012,e[2]),(e[0]+x*1.4,e[1]-.025,e[2]+.004*np.cos(a)),(e[0]+x*1.8,e[1]-.055,e[2]-.001),(e[0]+x*1.1+J(.004),e[1]-.092+J(.012),e[2]-.004)],.012,.5,14),('hairL',),(-2,-1))
     o=H.build(); HW=H.W; return o
-def orn(p): e=np.float32(BR[-1])+np.float32([0,.006,0]); q=p-e; return np.maximum(np.hypot(q[...,0],q[...,2]*1.3)-.0125,np.abs(np.abs(q[...,1])-.0035)-.0028)
+def band_(p,e,r): q=p-np.float32(e)-np.float32([0,.006,0]); return np.maximum(np.hypot(q[...,0],q[...,2]*1.3)-r,np.abs(np.abs(q[...,1])-.0035)-.0028)
+def orn(p): return band_(p,BR[-1],.0125)
+def orn2(p): return band_(p,BR2[-1],.0092)
+# 後髮帶：束住背後的長髮，打一個結，兩條帶尾垂到腰際
+RIBY,RIBZ=.690,-.121
+RIBT=[smooth_pts([(s*.004,RIBY,RIBZ-.002),(s*.014,.62,-.141),(s*.022,.54,-.147),(s*.026,.46,-.142),(s*.030,yb,-.139)],22) for s,yb in((1,.365),(-1,.395))]
+def rib(p):
+    x,y,z=p[...,0],p[...,1],p[...,2]; zc=-.0905+.35*x**2/.07; q=smax(np.abs(x)-.066,np.abs(z-zc)-.0185,.014); d=smax(np.abs(q-.0035)-.0024,np.abs(y-RIBY-.10*x**2/.07)-.0095,.002)
+    c=np.float32([0,RIBY,RIBZ]); u=p-c; w=np.abs(u[...,0]); yy=u[...,1]+.10*w; hh=.004+.34*w; f=smax(smax(np.abs(yy)-hh,w-.047-.003*np.cos(yy*150),.004),np.abs(u[...,2]+.10*w**2/.05)-.0062+.0026*(.5+.5*np.cos(yy/np.maximum(hh,.003)*6)),.004)*.8; d=np.minimum(d,smin(ell(p,c,(.0105,.0125,.0100)),f,.003))
+    for cv in RIBT: dc,k=curve(p,cv); cz=np.interp(y,cv[::-1,1],cv[::-1,2]); cx=np.interp(y,cv[::-1,1],cv[::-1,0]); ww=np.interp(k,[0,.2,1],[.005,.0095,.0125]); d=np.minimum(d,smax(smax(np.abs(z-cz+.003*np.sin(y*60+x*90))-.0021,np.abs(x-cx)-ww,.002),np.maximum(cv[-1][1]+.35*np.abs(x-cx)-y,y-RIBY),.001)*.8)
+    return d
+# 耳後的布花：五片花瓣、花心、兩片葉子
+def _fl():
+    n=norm(np.float32([-.93,.12,.36])); c=np.float32([0,.848,-.004]); t=np.linspace(0,.2,801)[:,None]; c=c+n*t[np.argmax(skull(np.float32(c+n*t))>.0395)]; u=norm(np.cross([0,1,0],n)); return np.float32(c),np.float32(np.stack([u,np.cross(n,u),n],1))
+FLC,FLM=_fl(); FLP=lambda p:(p-FLC)@FLM
+def flower(p):
+    q=FLP(p); r=np.hypot(q[...,0],q[...,1]); a=np.arctan2(q[...,0],q[...,1]); R=.0275*(.60+.40*np.sqrt(np.abs(np.cos(a*2.5)))); d=smax(np.abs(q[...,2]-.30*r+.0012*np.cos(a*10))-.0021,r-R,.002)*.75; d=np.minimum(d,np.linalg.norm(q-np.float32([0,0,.0030]),axis=-1)-.0066)
+    for an in(2.3,3.6): e=np.stack([q[...,0]*np.cos(an)-q[...,1]*np.sin(an),q[...,0]*np.sin(an)+q[...,1]*np.cos(an)-.0290,q[...,2]+.0010],-1); d=np.minimum(d,ell(e,(0,0,0),(.0075,.0145,.0026)))
+    return d
 def mane(p):
     y=p[...,1]; w=np.interp(y,[.42,.46,.55,.66,.74,.82],[.030,.058,.066,.062,.060,.058]).astype(np.float32); zc=np.interp(y,[.42,.50,.60,.66,.72,.80],[-.099,-.102,-.105,-.096,-.082,-.080]).astype(np.float32)+.35*p[...,0]**2/.07; q=smax(np.abs(p[...,0])-w,np.abs(p[...,2]-zc)-.0125,.012); return np.maximum(np.maximum(q,.42+.03*noise(p[...,0]*60,1.,1.)-y),y-.82)
-PARTS=std_parts(.44,veil=(veil,(-.16,.57,-.17),(.16,.86,.11),.0020,22000),orn=(orn,(.05,.45,.08),(.095,.49,.13),.0012,2500),mane=(mane,(-.09,.42,-.14),(.09,.84,-.04),.004,3000))
+PARTS=std_parts(.44,veil=(veil,(-.16,.57,-.17),(.16,.86,.11),.0020,22000),orn=(orn,(.05,.45,.08),(.095,.49,.13),.0012,2500),orn2=(orn2,(-.09,.47,.08),(-.05,.51,.13),.0012,1600),rib=(rib,(-.085,.35,-.165),(.085,.735,-.05),.0016,9000),flower=(flower,FLC-.05,FLC+.05,.0010,6000),mane=(mane,(-.09,.42,-.14),(.09,.84,-.04),.004,3000))
 ARM0=.012
 # ---------- 上色 ----------
 import gown_paint as GP, gown_wear as GW
@@ -51,15 +74,21 @@ def extra(n,p,nn):
     x,y,z=p.T
     if n=='veil':
         t,b=VB(p); tl=(np.abs(x)>.07)&(y<.80)&(z<-.03); a=np.arctan2(np.abs(x),z+.02); f=ridge(noise(a*4+1,y*120+a*8,np.sign(x)*2.))**2*.75; c=np.broadcast_to(col(160,161,156),p.shape).copy(); fr=(z>0)&~tl; ax_=np.abs(x)-.0345; lash=line(y-.8065-.10*ax_**2/.02,.0016)*(np.abs(ax_)<.0185)*.42; brow=line(y-.829+.12*np.abs(ax_),.0030)*(np.abs(ax_)<.020)*.16; sh=.12*np.exp(-(ax_/.020)**2-((y-.813)/.010)**2); ink=fr*(lash+brow)+(~tl)*(line(y-t+.001,.0013)+line(y-b-.001,.0013))*.75; c=c*(1+.22*fr[:,None])*(1-fr[:,None]*sh[:,None]*.6); f=np.where(tl,ridge(noise(x*30+z*30,y*4,2.))**3*.7,f*np.where(fr,.12,.40)); return cloth(c,p,nn,f,ink,[veil],31,.14)
-    if n=='orn': return cloth(col(108,58,56),p,nn,0*x,0*x,[orn],32,.2)
+    if n in('orn','orn2'): return cloth(col(158,54,46),p,nn,0*x,0*x,[orn if n=='orn' else orn2],32,.12)
+    if n=='rib': return cloth(col(158,54,46),p,nn,ridge(noise(x*70,y*14,z*20))**3*.6,(np.abs(y-RIBY)<.0095)*line(np.abs(y-RIBY)-.0075,.0009)*.6,[rib],34,.10)
+    if n=='flower':
+        q=FLP(p); r=np.hypot(q[:,0],q[:,1]); a=np.arctan2(q[:,0],q[:,1]); leaf=(r>.0285)|((np.abs(np.cos(a*2.5))<.10)&(r>.020)&(q[:,1]<0)); mid=np.linalg.norm(q-np.float32([0,0,.0030]),axis=1)<.0078; c=col(226,206,188)*(1-.30*sm(.020,.004,r))[:,None]+col(150,40,34)*(.30*sm(.020,.004,r))[:,None]; c=np.where(leaf[:,None],col(92,112,78),c); c=np.where(mid[:,None],col(196,132,52),c); return cloth(c,p,nn,(~leaf&~mid)*ridge(noise(a*9,r*60,1.))**3*.45,(~leaf&~mid)*sm(.16,.05,np.abs(np.cos(a*2.5)))*(r>.007)*.75,[flower],35,.05)
 GP.setup(globals(),dict(img='ye_r.webp',feat=[('B',539,418,608,472),('B',522,488,628,548)],oval=(578,420,136,172),skin=(206,180,160),fade=(.0600,.0850)),
- dict(shirt=(138,132,121),collar=(158,153,143),cuff=(150,145,134),tie=(128,120,109),skirt=(108,104,97),skirt2=(122,117,109),skirt3=(94,90,85),fold=.80,legs=(120,118,112),boots=(84,76,72),stitch=1,stain=.24,blush=.9),extra,hc=(137,127,111),cut=.80,
+ dict(shirt=(138,132,121),collar=(158,153,143),cuff=(150,145,134),tie=(150,58,50),skirt=(108,104,97),skirt2=(122,117,109),skirt3=(94,90,85),fold=.80,legs=(120,118,112),boots=(84,76,72),stitch=1,embr=((158,54,46),(84,104,74)),stain=.24,blush=.9),extra,hc=(137,127,111),cut=.80,
  patches=(('body',1,.062,.325,.020,.024,.1,(146,136,122)),('sleeve',1,.235,.006,.022,.018,.2,(140,132,120)),('skirt',1,-.05,-.12,.026,.030,-.2,(140,128,112))))
 # ---------- 骨頭、繡繃、動作 ----------
 def own(name,p,put):
     x,y,z=p.T
     if name=='veil': b=sm(.80,.66,y)*(np.abs(x)>.06)*(z<-.02)*.85; put('hairA',b); put('head',1-b); return True
     if name=='orn': put('hairL',1); return True
+    if name=='orn2': put('hairR',1); return True
+    if name=='flower': put('head',1); return True
+    if name=='rib': b=sm(.70,.56,y); c=sm(.52,.40,y); put('head',1-b); put('hairA',b*(1-c)); put('hairB',b*c); return True
 GW.setup(globals(),hair=(('hairA','head',GW.H1,'back'),('hairB','hairA',GW.H2,'back2'),('hairL','head',np.float32([.080,.725,.016]),'front'),('hairR','head',np.float32([-.072,.715,.022]),'front')),props=('hoop','needle','stool'),own=own,dz=-.004,nod=4,tilt=3)
 RO=[((-.030,.022),.034),((.036,-.012),.030),((-.012,-.046),.024),((.030,.052),.020)]
 def hoop(p): r=np.hypot(p[...,0],p[...,1]); return np.minimum(np.minimum(np.hypot(r-.112,p[...,2])-.0056,np.hypot(r-.1195,p[...,2]+.001)-.0046),box_((p-np.float32([0,.128,0])),(.010,.008,.007)))
