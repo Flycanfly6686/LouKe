@@ -27,6 +27,9 @@ export function cond(G, t) { // 原作的條件文字：【id？在樓裡時的�
   const is = id => G.ppl[id]?.st === 'in' && !G.ppl[id].known, stay = id => ['in', 'locked'].includes(G.ppl[id]?.st), met = id => !!G.ppl[id]?.night; let o; do { o = t; t = t.replace(/【(met:|stay:)?(\w+)？([^｜【】]*)(?:｜([^【】]*))?】/g, (m, k, id, a, b) => (k === 'met:' ? met(id) : k === 'stay:' ? stay(id) : is(id)) ? a : b || ''); } while (o !== t); return t.replace(/\{any:([\w,]+)\}/g, '樓裡的人');
 }
 // 住哪裡：原作沒有分配房間的人補上。行李照這個順序放在各房間的 beds
+// 柴房最多關四個人：滿了就不能再關，要先放人、趕走，或等縣衙把畫皮領走
+export const JAIL = 4, jailed = G => Object.values(G.ppl).filter(p => p.st === 'locked');
+export const lockOpt = (G, head = '關進柴房', tail = '') => { const full = jailed(G).length >= JAIL; return { t: full ? `${head}（柴房滿了，最多 ${JAIL} 人）` : `${head}（銅鎖 ${G.lock}）${tail}`, off: full || !G.lock }; };
 // 男女分房：天字房、雅間、黃字房住男客，地字房、玄字房住女客；三個夥計也有床位
 const LODGE = { shen: 'room4', yun: 'room4', qin: 'room4', yagu: 'room4', tou: 'room3', chen: 'room5', afu: 'room5', wang: 'room2' }, roomOf = id => LODGE[id] || S.people[id].room, PN = { hall: '大堂', up: '二樓', kitchen: '灶房', room1: '天字房', room2: '地字房', room3: '雅間', room4: '玄字房', room5: '黃字房', yard: '後院', woodshed: '柴房', market: '市集', ferry: '渡口', temple: '城隍廟', yamen: '縣衙', grave: '亂葬崗' };
 const lodgers = (id, staff) => Object.keys(S.people).filter(k => (staff || S.people[k].kind === 'guest') && roomOf(k) === id);
@@ -71,7 +74,7 @@ export function makeDay(X) {
     const min = Math.min(lim.hall, Math.ceil(all.length * .45)), mv = shuffle(all).filter(p => p.loc !== 'hall' && p.id !== 'qin').sort((a, b) => hallish(b) - hallish(a)); while (n('hall') < min && mv.length) mv.shift().loc = 'hall';
     { const out = new Set(shuffle(engine.errand.goers(G).filter(p => !sc?.who.includes(p.id) && p.id !== 'qin')).filter(() => Math.random() < .4).slice(0, rc)); for (const p of out) p.loc = engine.errand.dest(p); }   // 有些人會去趕集
     for (const p of Object.values(G.ppl)) if (p.st === 'locked') p.loc = 'woodshed'; for (const p of all) if (p.loc !== 'yard' && !G.seen.includes(p.id)) G.seen.push(p.id);
-    return { at: id => id === 'woodshed' ? Object.values(G.ppl).filter(p => p.st === 'locked').slice(0, 4) : here(G).filter(p => p.loc === id || id === 'hall' && p.loc === 'corridor'), sc };
+    return { at: id => id === 'woodshed' ? jailed(G).slice(0, JAIL) : here(G).filter(p => p.loc === id || id === 'hall' && p.loc === 'corridor'), sc };
   }
   const hallish = p => S.people[p.id].prefs.some(k => k === 'hall' || k === 'counter') ? 1 : 0;
   const load = async id => { const o = []; for (const p of plan.at(id)) { try { const a = await loadActor(p.id, X.texCap()); if (p.fake) a.fake().catch(() => { }); o.push([p, a]); } catch (e) { console.error(e); } } return o; };
@@ -292,7 +295,7 @@ export function makeDay(X) {
   // ---- 處置 ----
   const gone = async (n, st) => { n.a.fk?.reset(); n.p.st = st; n.st.by = null; npcs.splice(npcs.indexOf(n), 1); for (const b of pl.blobs) if (b[1] === n) b[0].removeFromParent(); if (scene?.who.includes(n.id)) scene = null; };
   async function dispose(n) {
-    const p = n.p, k = await ask1('', `要怎麼處置${nm(p)}？\n${p.notes.length ? '你手上的疑點：' + p.notes.at(-1).replace(/\n/g, '') : '你手上還沒有任何疑點。'}`, [{ t: `關進柴房（銅鎖 ${G.lock}）`, off: !G.lock, v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }, { t: `貼硃砂符（${G.talisman}）`, off: !G.talisman, v: 'tal' }, ...(G.peach ? [{ t: `桃木釘（${G.peach}）`, c: 'no', v: 'peach' }] : []), { t: '算了', e: 1, v: null }]); if (!k) return;
+    const p = n.p, k = await ask1('', `要怎麼處置${nm(p)}？\n${p.notes.length ? '你手上的疑點：' + p.notes.at(-1).replace(/\n/g, '') : '你手上還沒有任何疑點。'}`, [{ ...lockOpt(G), v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }, { t: `貼硃砂符（${G.talisman}）`, off: !G.talisman, v: 'tal' }, ...(G.peach ? [{ t: `桃木釘（${G.peach}）`, c: 'no', v: 'peach' }] : []), { t: '算了', e: 1, v: null }]); if (!k) return;
     if (k === 'tal') return talisman(n); if (k === 'peach') return stake(n);
     const r = S.rebut[p.id]?.[p.fake ? 'fake' : 'real']; if (r) await speak(p, pick(r)); if (!await ask1('', k === 'lock' ? `真的要把${nm(p)}關進柴房？` : `真的要把${nm(p)}趕出去？\n外頭的雨很大。`, [{ t: k === 'lock' ? '關起來' : '趕出去', c: 'no', v: 1 }, { t: '再想想', e: 1, v: 0 }])) return; return remove(n, k);
   }
@@ -312,7 +315,7 @@ export function makeDay(X) {
       await at(1.9); SFX.gasp?.(); await at(2.4); SFX.reveal(); X.jolt(.45); say('', t2.join('。')); look(n, 0, .92, .12); await at(3.75); X.jolt(1); SFX.jolt(); look(n, 0, 1.32, .30); C.k = 4; await done; n.freeze = false; await X.click();
     } else { SFX.reveal(); X.jolt(1); await say('', fill(S.dispose.talismanFake, p), true); }
     await say(`${nm(p)}（畫皮）`, S.knownTaunt[p.id] || pick(S.knownTaunt.passer), true); await engine.story.unmask(p, false);
-    const k = await ask1('', `${nm(p)}看著你，嘴角一直掛著笑。\n現在，只剩下怎麼處置。`, p.st === 'locked' ? [{ t: '繼續鎖著，等縣衙來領', v: 'keep' }, { t: '趕出去', c: 'no', v: 'out' }] : [{ t: `關進柴房（銅鎖 ${G.lock}），等縣衙來領`, off: !G.lock, v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }, ...(G.peach ? [{ t: `桃木釘（${G.peach}）`, c: 'no', v: 'peach' }] : [])]); if (k === 'peach') return stake(n); if (k === 'keep') { n.a.fk?.reset(); n.a.fk?.set(1); return true; } return remove(n, k, n.a);
+    const k = await ask1('', `${nm(p)}看著你，嘴角一直掛著笑。\n現在，只剩下怎麼處置。`, p.st === 'locked' ? [{ t: '繼續鎖著，等縣衙來領', v: 'keep' }, { t: '趕出去', c: 'no', v: 'out' }] : [{ ...lockOpt(G, '關進柴房', '，等縣衙來領'), v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }, ...(G.peach ? [{ t: `桃木釘（${G.peach}）`, c: 'no', v: 'peach' }] : [])]); if (k === 'peach') return stake(n); if (k === 'keep') { n.a.fk?.reset(); n.a.fk?.set(1); return true; } return remove(n, k, n.a);
   }
 
   async function vanish(n, s) { const p = n.p; n.a.group.removeFromParent(); X.drop(n.a); await gone(n, s); p.endDay = G.day; for (const b of pl.bags) if (b.p === p) dropBag(b); pl.bags = pl.bags.filter(b => b.p !== p); }

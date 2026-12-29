@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import S from './day_data.js';
 import { loadActor } from './actor.js';
-import { fakesIn, here, isIn, note, makeFake } from './day.js';
+import { fakesIn, here, isIn, note, makeFake, lockOpt, jailed, JAIL } from './day.js';
 import { nightMats, SLEEP, bedding, torch } from './rooms.js';
 import { UPY } from './world.js';
 import { rule } from './rules.js';
@@ -102,7 +102,7 @@ export function makeNight(E) {
   async function caught(ev) {
     const n = ev.n, G = N.G, w = `${nm(ev.p)}（畫皮）`; E.begin(); saw(ev); E.look(n, 0, 1.25, .18); await say(w, E.pick(['「掌櫃的，這麼晚了，還沒睡？」', '「……你看見了。」', '「別出聲。別的客人，都睡著了。」']), true);
     const k = await E.ask1('', '牠提著自己的臉皮，朝你走了一步。', [{ t: `貼硃砂符（${G.talisman}）`, off: !G.talisman, v: 'tal' }, { t: '轉身就跑', c: 'no', v: 'run' }]); acts([]);
-    if (k === 'tal') { G.talisman--; ev.p.known = true; SFX.reveal(); X.jolt(.6); await say('', `符紙拍在${nm(ev.p)}的額頭上，冒起青煙。\n牠退了兩步，靠著牆，不動了。`, true); const c = await E.ask1('', '現在，只剩下怎麼處置。', [{ t: `關進柴房（銅鎖 ${G.lock}），等縣衙來領`, off: !G.lock, v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }]); await E.remove(n, c, n.a); done(); return E.end1({ pos: V(F.x, 0, F.z - 1), n: '' }); }
+    if (k === 'tal') { G.talisman--; ev.p.known = true; SFX.reveal(); X.jolt(.6); await say('', `符紙拍在${nm(ev.p)}的額頭上，冒起青煙。\n牠退了兩步，靠著牆，不動了。`, true); const c = await E.ask1('', '現在，只剩下怎麼處置。', [{ ...lockOpt(G, '關進柴房', '，等縣衙來領'), v: 'lock' }, { t: '趕出去', c: 'no', v: 'out' }]); await E.remove(n, c, n.a); done(); return E.end1({ pos: V(F.x, 0, F.z - 1), n: '' }); }
     N.dark = true; SFX.jolt(); X.jolt(1); await fade(1, .1); X.hideDialog(); drop(n); N.oil -= 45; G.tired = 1; await sleep(900); await X.narrate([`燈滅了。\n有什麼東西貼著你的耳朵，吸了一口氣。`, `等你把燈重新點起來，${NM[ev.at]}裡什麼人也沒有。\n地上只有一灘黃油。\n（你受了驚，明天少一次行動。）`]); N.dark = false; done(); E.busy = false; await fade(0, .8); E.live = true;
   }
   // ---- 趕上了 ----
@@ -140,7 +140,7 @@ export function makeNight(E) {
     async run(G) { // 回傳 { lost 被換掉的人, saved 救下的人 }
       const p = plan(G), { g: src, m: lm } = torch(X.mats()); src.scale.setScalar(.66); const model = new THREE.Group(); model.add(src);
       N = { G, ...p, took: p.took, oil: rule(G).night, full: rule(G).night, wait: NIGHT.first, ev: null, cue: '', beds: {}, look: {}, bed: new Set(here(G).map(p => p.id)), T: 0, lampK: 0, near: 1, hand: { p: V(0, 0, 0), t: V(0, 0, 0), i: 0 }, model, lm, seg: 8 };
-      X.hold(3); await E.run(G, rules, { at: id => id === 'woodshed' ? Object.values(G.ppl).filter(p => p.st === 'locked').slice(0, 4) : id === 'hall' || id === 'yard' ? [] : abed(id).slice(0, SLEEP[id].length).filter(p => !isOut(p)), sc: null });
+      X.hold(3); await E.run(G, rules, { at: id => id === 'woodshed' ? jailed(G).slice(0, JAIL) : id === 'hall' || id === 'yard' ? [] : abed(id).slice(0, SLEEP[id].length).filter(p => !isOut(p)), sc: null });
       for (const e of p.list) loadActor(e.p.id, X.texCap()).then(a => e.p.fake && a.fake()).catch(() => { }); E.truth.night(G); await fade(0, 1.4); X.hold(1.5); E.busy = false; E.live = true; tip('patrol'); return new Promise(r => N.res = r);
     }
   };

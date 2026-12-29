@@ -2,7 +2,7 @@
 // 夜的編號：G.day 是「已經過了幾個早上」，所以第一夜是 0、第十二夜是 11；白天時 G.day 是第幾天
 import T from './story_data.js';
 import D from './data.js';
-import { makeFake, isIn, here, fakesIn, note } from './day.js';
+import { makeFake, isIn, here, fakesIn, note, lockOpt } from './day.js';
 import { UPY, STATIONS } from './world.js';
 import { SLEEP } from './rooms.js';
 import { rule, NIGHTS, NUM } from './rules.js';
@@ -141,7 +141,7 @@ export function makeStory(E, quest) {
     }
     wide(); if (!votes.size) await say('', A.nobody, true); else {
       const top = E.shuffle([...votes]).sort((a, b) => b[1] - a[1]), b = top[0][0]; if (top.length > 1 && top[1][1] === top[0][1]) await say('', A.tie.replace('{list}', top.map(t => nm(t[0])).join('、')), true); else await say('', b1(A.verdict, { b }), true);
-      const cand = [...votes.keys()], k = await E.ask1('', '要怎麼處理？', [...cand.map(p => ({ t: `把${nm(p)}關進柴房（銅鎖 ${G.lock}）`, off: !G.lock, c: 'no', v: ['lock', p] })), { t: b1(A.choices.defend, { b }), v: ['def', b] }, { t: A.choices.dismiss, e: 1, v: ['no', b] }]), p = k[1]; acts([]);
+      const cand = [...votes.keys()], k = await E.ask1('', '要怎麼處理？', [...cand.map(p => ({ ...lockOpt(G, `把${nm(p)}關進柴房`), c: 'no', v: ['lock', p] })), { t: b1(A.choices.defend, { b }), v: ['def', b] }, { t: A.choices.dismiss, e: 1, v: ['no', b] }]), p = k[1]; acts([]);
       if (k[0] === 'lock') { G.lock--; closeup(at(p), 1.7); SND.one('lock', null, 0, 0, .6); if (!p.fake) p.aff = E.clampA(p.aff - 3); await say('', b1(A.lockText, { b: p }), true); jail = p; } else if (k[0] === 'def') { closeup(at(p)); E.aff(p, 2); for (const a of who.get(p) || []) if (!a.fake) a.aff = E.clampA(a.aff - 1); await say('', b1(A.defendText, { b: p }), true); } else await say('', b1(A.dismissText, { b: p }), true);
     }
     X.hideDialog(); await quest.hide(); if (jail) shut(jail); E.hud();
