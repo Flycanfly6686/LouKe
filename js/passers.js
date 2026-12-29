@@ -26,16 +26,19 @@ const FAKE = ['我只住一晚。一晚就夠了。', '這裡的人……都睡�
 
 function register(d) {
   const w = WHY[d.why], f = t => t.replace(/\{n\}/g, d.name); P[d.id] = { name: d.name, fullName: d.doc.name, kind: 'guest', pass: 1, knock: d.knock, doc: d.doc, questions: d.q, refusedReal: D.refusedReal, refusedFake: D.refusedFake, admittedFake: D.dream.replace(/\{n\}/g, d.name), hands: d.src === 'pm' ? 'passer_m' : 'generic_a', blind: false };
-  DAY.people[d.id] = { kind: 'guest', prefs: ['hall', 'kitchen', 'hall'], room: 'kitchen', chat: d.chat, fakeChat: FAKE, opinions: {}, follow: f(w[1]), belongings: w[2] }; ACTORS[d.id] = { ...ACTORS[d.src], src: d.src, tint: TINT[d.tint], h: d.h }; DO[d.id] = d.src === 'pm' ? { stand: ['cold', 'look2', 'tip', 'idle'], fire: ['cold', 'idle'], seat: ['sit'], pref: ['fire', 'stand', 'seat'] } : { stand: ['cold', 'look2', 'idle'], fire: ['cold', 'idle'], seat: ['sit'], pref: ['fire', 'seat', 'stand'] };
+  DAY.people[d.id] = { kind: 'guest', pass: 1, prefs: ['hall', 'kitchen', 'hall'], room: d.room || (d.src === 'pm' ? 'room5' : 'room4'), chat: d.chat, fakeChat: FAKE, opinions: {}, follow: f(w[1]), belongings: w[2] }; ACTORS[d.id] = { ...ACTORS[d.src], src: d.src, tint: TINT[d.tint], h: d.h }; DO[d.id] = d.src === 'pm' ? { stand: ['cold', 'look2', 'tip', 'idle'], fire: ['cold', 'idle'], seat: ['sit'], pref: ['fire', 'stand', 'seat'] } : { stand: ['cold', 'look2', 'idle'], fire: ['cold', 'idle'], seat: ['sit'], pref: ['fire', 'seat', 'stand'] };
 }
 export const isPass = p => !!P[p.id]?.pass;
 export function clear() { for (const k of Object.keys(P)) if (P[k].pass) { delete P[k]; delete DAY.people[k]; delete ACTORS[k]; delete DO[k]; } }
 export function load(G) { clear(); G.pass ||= { seq: 0, defs: {} }; for (const d of Object.values(G.pass.defs)) register(d); }
 
+// 過路客睡哪間：女客玄字房，男客黃字房或天字房空著的那一床；斷橋那晚擠不下才去灶房打地鋪
+const FREE = { f: { room4: 4 }, m: { room5: 6, room1: 1 } };
+function lodge(G, sex) { const n = {}; for (const k in G.pass.defs) if (['in', 'locked'].includes(G.ppl[k]?.st) || G.pass.defs[k].day === G.day) n[G.pass.defs[k].room] = (n[G.pass.defs[k].room] || 0) + 1; const l = Object.entries(FREE[sex]).filter(([r, c]) => (n[r] || 0) < c).map(([r]) => r); return l.length ? one(l) : 'kitchen'; }
 let last = ''; function make(G, person) {
   const s = G.pass.seq++, sex = rnd() < .5 ? 'm' : 'f'; let look = one(D.looks[sex]); if (look.art === last && sex === 'f') look = D.looks.f.find(l => l.art !== last); last = look.art; const [from, seal] = one(D.from), [face, faceBad] = one(look.faces), purpose = one(D.purposes[sex]), why = purpose.split('　')[0], fill = t => t.replace(/\{f\}/g, from.replace('　', '')).replace(/\{p\}/g, why), id = 'pass' + (s + 1), src = MODEL[look.art], used = Object.values(G.pass.defs).slice(-3).filter(d => d.src === src).map(d => d.tint), free = TINT.map((_, i) => i).filter(i => !used.includes(i)), n = G.day;
-  const d = { id, src, why, name: D.tag + D.seq[s % D.seq.length], knock: one(D.knock[sex]), tint: one(free), h: +(.965 + rnd() * .07).toFixed(3), doc: { name: one(D.surnames) + one(D.given[sex]), from, age: one(look.ages), face, faceBad, purpose, date: one(D.dates), dateBad: DAY.dates[Math.min(DAY.dates.length - 1, n + 2)], seal }, q: D.questions.map(q => ({ q: q.q, real: fill(one(q.real)), fake: one(q.fake) })), chat: [D.shy, ...WHY[why][0]] };
-  G.pass.defs[id] = d; register(d); G.ppl[id] = person(id); return { id };
+  const d = { id, src, why, day: n, name: D.tag + D.seq[s % D.seq.length], knock: one(D.knock[sex]), tint: one(free), h: +(.965 + rnd() * .07).toFixed(3), doc: { name: one(D.surnames) + one(D.given[sex]), from, age: one(look.ages), face, faceBad, purpose, date: one(D.dates), dateBad: DAY.dates[Math.min(DAY.dates.length - 1, n + 2)], seal }, q: D.questions.map(q => ({ q: q.q, real: fill(one(q.real)), fake: one(q.fake) })), chat: [D.shy, ...WHY[why][0]] };
+  d.room = lodge(G, sex); G.pass.defs[id] = d; register(d); G.ppl[id] = person(id); return { id };
 }
 // 今晚還要來幾位過客；have 是已經排定的人數。頭兩夜先讓玩家認識住客
 export function tonight(G, have, person) { if (G.day < 2) return []; load(G); const n = Math.max(1, (G.diff === 'easy' ? 2 : 3) - have); return Array.from({ length: n }, () => make(G, person)); }

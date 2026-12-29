@@ -15,7 +15,7 @@ const FROM = { han: 2 }, TILL = { mother: 2, zhou: 3, liu: 6 };   // 路引上�
 const BADDATE = { mother: 3, zhou: 4, liu: 7, su: 8, chen: 10 };
 // 密函可能藏的地方：[區塊, 東西的位置, 站的位置]；客房用床鋪的位置
 const HIDE = { counter: ['hall', [3.45, 1.15, -3.9], [2.7, -3.9], '大堂的櫃台後面'], kitchen: ['kitchen', [-.78, 1.0, -2.68], [-.78, -1.72], '灶房的灶台後面'], corridor: ['up', [-4.95, .55, -13.4], [-4.3, -12.9], '二樓走廊盡頭'], yard: ['yard', [-2.45, .3, -3.75], [-1.95, -3.3], '後院的樹下'], woodshed: ['woodshed', [-1.45, .5, .85], [-.75, .7], '柴房的柴堆後面'], room1: ['room1', null, null, '天字房的床底下'], room2: ['room2', null, null, '地字房的床底下'], room3: ['room3', null, null, '雅間的鋪蓋底下'] };
-const ROOM = { room1: '天字房', room2: '地字房', room3: '雅間', kitchen: '灶房的通鋪' };
+const ROOM = { room1: '天字房', room2: '地字房', room3: '雅間', room4: '玄字房', room5: '黃字房', kitchen: '灶房的地鋪' };
 // 站在大堂前半，圍成半圈；最多九個人
 const RING = [[-.45, .15, .1], [.5, .1, -.1], [-1.4, .5, .45], [1.4, .45, -.5], [-2.3, 1.15, .85], [2.35, 1.2, -.9], [0, -1.0, 0], [-1.0, -.75, .15], [1.0, -.85, -.2]];
 const PAIR = { ze: ['hall', 'rub', 'idle'], dq2: ['kitchen', 'pain', 'point'], hs2: ['hall', 'cross', 'idle'], ss2: ['up', 'cry', 'idle'], ch2: ['hall', 'fear2', 'idle'], ly2: ['hall', 'idle', 'idle'] };

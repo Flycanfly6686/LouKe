@@ -1,4 +1,4 @@
-// 白天：第一人稱在大堂、二樓、灶房、三間客房走動，跟客人閒聊、打聽、奉茶、觀察、旁聽、處置，也能貼門偷聽、翻行李、數碗
+// 白天：第一人稱在大堂、二樓、灶房、五間客房走動，跟客人閒聊、打聽、奉茶、觀察、旁聽、處置，也能貼門偷聽、翻行李、數碗
 import * as THREE from 'three';
 import S from './day_data.js';
 import { loadActor, LOD, srcOf } from './actor.js';
@@ -27,8 +27,9 @@ export function cond(G, t) { // 原作的條件文字：【id？在樓裡時的�
   const is = id => G.ppl[id]?.st === 'in' && !G.ppl[id].known, stay = id => ['in', 'locked'].includes(G.ppl[id]?.st), met = id => !!G.ppl[id]?.night; let o; do { o = t; t = t.replace(/【(met:|stay:)?(\w+)？([^｜【】]*)(?:｜([^【】]*))?】/g, (m, k, id, a, b) => (k === 'met:' ? met(id) : k === 'stay:' ? stay(id) : is(id)) ? a : b || ''); } while (o !== t); return t.replace(/\{any:([\w,]+)\}/g, '樓裡的人');
 }
 // 住哪裡：原作沒有分配房間的人補上。行李照這個順序放在各房間的 beds
-const LODGE = { tou: 'kitchen', chen: 'kitchen', wang: 'room2' }, roomOf = id => LODGE[id] || S.people[id].room, PN = { hall: '大堂', up: '二樓', kitchen: '灶房', room1: '天字房', room2: '地字房', room3: '雅間', yard: '後院', woodshed: '柴房', market: '市集', ferry: '渡口', temple: '城隍廟', yamen: '縣衙', grave: '亂葬崗' };
-const lodgers = id => Object.keys(S.people).filter(k => S.people[k].kind === 'guest' && roomOf(k) === id);
+// 男女分房：天字房、雅間、黃字房住男客，地字房、玄字房住女客；三個夥計也有床位
+const LODGE = { shen: 'room4', yun: 'room4', qin: 'room4', yagu: 'room4', tou: 'room3', chen: 'room5', afu: 'room5', wang: 'room2' }, roomOf = id => LODGE[id] || S.people[id].room, PN = { hall: '大堂', up: '二樓', kitchen: '灶房', room1: '天字房', room2: '地字房', room3: '雅間', room4: '玄字房', room5: '黃字房', yard: '後院', woodshed: '柴房', market: '市集', ferry: '渡口', temple: '城隍廟', yamen: '縣衙', grave: '亂葬崗' };
+const lodgers = (id, staff) => Object.keys(S.people).filter(k => (staff || S.people[k].kind === 'guest') && roomOf(k) === id);
 export const note = (p, t) => { if (!p.notes.includes(t)) { p.notes.push(t); tip(p.notes.length > 1 ? 'dispose' : 'book'); } };
 
 // 腳下的影子：一塊柔邊的暗色，跟著人走
@@ -43,7 +44,7 @@ export function makeDay(X) {
   const lines = async (l, v = {}) => { for (const [who, t] of l) { const n = npcs.find(n => n.id === who); if (n) look(n, .5); const s = cond(G, t.replace(/\{(\w)\}/g, (m, k) => v[k] ?? m)); await (who ? speak(G.ppl[who], s) : say('', s, true)); } };
 
   // ---- 地點 ----
-  // 整間客棧是同一張地圖。區塊（zone）：hall 大堂與二樓迴廊、room1～3、kitchen、yard、woodshed，中間用門（door）相連
+  // 整間客棧是同一張地圖。區塊（zone）：hall 大堂與二樓迴廊、room1～5、kitchen、yard、woodshed，中間用門（door）相連
   const places = {}, V3 = (x, y, z) => new THREE.Vector3(x, y, z); let navDn, navUp, W;
   function place() {
     if (places.hall) return places.hall; const sc = st.hall; W = sc.world; navDn = new Nav({ solid: [...SOLID, ...sc.dnSolid], bound: sc.dnBound, stations: STATIONS }); navUp = new Nav({ solid: sc.upSolid, bound: UPBOUND, stations: UPSTATIONS, y: UPY });
@@ -62,10 +63,10 @@ export function makeDay(X) {
   // ---- 誰在哪裡 ----
   const AT = { counter: 'hall', woodshed: 'yard' };
   function assign() {
-    const cap = X.crowd(), up = cap >= 7 ? 2 : 1, rc = X.roomCap(), lim = { hall: cap - up, corridor: up, kitchen: rc, room1: rc, room2: rc, room3: rc, yard: rc }, all = here(G), n = k => all.filter(p => p.loc === k).length, room = k => k && n(k) < lim[k];
+    const cap = X.crowd(), up = cap >= 7 ? 2 : 1, rc = X.roomCap(), lim = { hall: cap - up, corridor: up, kitchen: rc, room1: rc, room2: rc, room3: rc, room4: rc, room5: rc, yard: rc }, all = here(G), n = k => all.filter(p => p.loc === k).length, room = k => k && n(k) < lim[k];
     const sc = S.scenes.find(s => !G.done.includes(s.id) && s.night <= G.day + 1 && (!s.need || G.done.includes(s.need)) && s.who.every(id => all.some(p => p.id === id))); for (const p of all) p.loc = null;
     for (const p of all) if (sc?.who.includes(p.id)) p.loc = 'hall'; else if (p.id === 'qin') p.loc = 'kitchen';
-    for (const p of shuffle(all).sort((a, b) => G.seen.includes(a.id) - G.seen.includes(b.id))) if (!p.loc) { const o = [...shuffle(S.people[p.id].prefs).map(k => k in AT ? AT[k] : k), roomOf(p.id), 'hall', ...shuffle(Object.keys(lim))]; p.loc = o.find(room) || 'yard'; }
+    for (const p of shuffle(all).sort((a, b) => G.seen.includes(a.id) - G.seen.includes(b.id))) if (!p.loc) { const o = [...shuffle(S.people[p.id].prefs).map(k => k in AT ? AT[k] : /^room/.test(k) ? roomOf(p.id) : k), roomOf(p.id), 'hall', ...shuffle(Object.keys(lim))]; p.loc = o.find(room) || 'yard'; }
     // 大堂至少要有一半左右的人，才不會冷冷清清
     const min = Math.min(lim.hall, Math.ceil(all.length * .45)), mv = shuffle(all).filter(p => p.loc !== 'hall' && p.id !== 'qin').sort((a, b) => hallish(b) - hallish(a)); while (n('hall') < min && mv.length) mv.shift().loc = 'hall';
     { const out = new Set(shuffle(engine.errand.goers(G).filter(p => !sc?.who.includes(p.id) && p.id !== 'qin')).filter(() => Math.random() < .4).slice(0, rc)); for (const p of out) p.loc = engine.errand.dest(p); }   // 有些人會去趕集
@@ -94,7 +95,7 @@ export function makeDay(X) {
     s ||= nv.choose(p.id); if (!s) return; X.put(q.sc.sc, a); a.glow(nv.room?.id === 'woodshed' ? 1.5 : 1.95); if (p.known) a.fk?.set(1); p.blind = P[p.id].blind; const n = new Npc(p, a, s, nv); n.pinned = !!s.hold || s.k === 'lock'; const b = new THREE.Mesh(blobG, blobM); b.renderOrder = 1; q.sc.sc.add(b); q.blobs.push([b, n]); q.npcs.push(n);
   }
   function bags(q, id, beds, parent, nv, y, room) {
-    lodgers(id).forEach((k, i) => { const p = G.ppl[k], b = beds[i]; if (!isIn(p) || !b) return; const at = b.wat || nv.push({ x: b.wx, z: b.wz }, .3), o = { n: `${nm(p)}的行李`, v: '翻看', p, g: luggage(X.mats(), parent, b), pos: V3(b.wx, y + b.y + .16, b.wz), r: .3, at, lv: y ? 'up' : 'dn', room, act: () => search(o) }; q.bags.push(o); });
+    lodgers(id).filter(k => !S.people[k].pass || isIn(G.ppl[k])).forEach((k, i) => { const p = G.ppl[k], b = beds[i]; if (!isIn(p) || !b) return; const at = b.wat || nv.push({ x: b.wx, z: b.wz }, .3), o = { n: `${nm(p)}的行李`, v: '翻看', p, g: luggage(X.mats(), parent, b), pos: V3(b.wx, y + b.y + .16, b.wz), r: .3, at, lv: y ? 'up' : 'dn', room, act: () => search(o) }; q.bags.push(o); });
   }
   // ---- 門與區塊 ----
   // 走近門口就先把門後的人載好；離遠了把門關上、收掉。大堂的人一直留著
@@ -156,7 +157,7 @@ export function makeDay(X) {
   }
   // ---- 滑鼠 ----
   const cv = $('c'), ray = new THREE.Raycaster(), M2 = new THREE.Vector2(); let dr = null, ptr = null;
-  const onUp = (x, z) => x > 5.5 ? st.hall.zoneAt(x, z, UPY) !== 'hall' : z > -15 && z < 0 && x > -5.5 && (Math.abs(x) > 3.5 || z < -12);
+  const onUp = (x, z) => x > 5.5 ? st.hall.zoneAt(x, z, UPY) !== 'hall' : z < -15 ? z > -20.3 && x > -6.9 : z < 0 && x > -5.5 && (Math.abs(x) > 3.5 || z < -12);
   // 從 o 往 d 走 t 這麼遠，中間有沒有被二樓地板、牆擋住。隔一道開著的門看得到
   const hidden = (o, d, t) => {
     const ey = o.y + d.y * t, a = st.hall.zoneAt(o.x, o.z, o.y), b = st.hall.zoneAt(o.x + d.x * t, o.z + d.z * t, ey), hallish = z => z === 'hall' || /^room/.test(z); if (hallish(a) && hallish(b) && Math.abs(d.y) > 1e-4) { const k = (UPY - o.y) / d.y; if (k > 0 && k < t - .02 && onUp(o.x + d.x * k, o.z + d.z * k)) return true; }
@@ -258,7 +259,7 @@ export function makeDay(X) {
   const begin = () => { live = false; busy = true; keys.clear(); F.path = null; goal = null; F.vx = F.vz = 0; cv.style.cursor = ''; }, end1 = g => { X.hideDialog(); if (pl.sc.peek) pl.sc.peek.intensity = 0; return afterTalk(g); };
   if (TOUCH) $('b-ear').textContent = '貼門偷聽'; $('b-ear').onclick = () => { if (door1) eaves(door1); };
   async function eaves(d) { // 站在門口偷聽。房裡沒人就不花行動
-    if (!live || busy) return; begin(); const dz = pl.doors.find(q => q.id === d.id).z, g = { pos: V3(5.4, UPY + 1.2, dz), n: '' }; view([4.72, UPY + 1.42, dz + .75], [5.5, UPY + 1.30, dz - .05], 48, { k: 2.4, par: .3, sway: .3 }); const l = here(G).filter(p => p.loc === d.id); await say('偷聽', `你把耳朵貼在${d.n}的門上。`, true); if (!l.length) { await say('偷聽', '裡頭一點聲音也沒有。\n房裡沒有人。', true); return end1(g); }
+    if (!live || busy) return; begin(); const D0 = pl.doors.find(q => q.id === d.id), dz = D0.z, bk = D0.ax === 'z', g = { pos: bk ? V3(D0.x, UPY + 1.2, -14.9) : V3(5.4, UPY + 1.2, dz), n: '' }; view(bk ? [D0.x + .75, UPY + 1.42, -14.22] : [4.72, UPY + 1.42, dz + .75], bk ? [D0.x - .05, UPY + 1.30, -15] : [5.5, UPY + 1.30, dz - .05], 48, { k: 2.4, par: .3, sway: .3 }); const l = here(G).filter(p => p.loc === d.id); await say('偷聽', `你把耳朵貼在${d.n}的門上。`, true); if (!l.length) { await say('偷聽', '裡頭一點聲音也沒有。\n房裡沒有人。', true); return end1(g); }
     const sc = S.scenes.find(s => !G.done.includes(s.id) && s.night <= G.day + 1 && (!s.need || G.done.includes(s.need)) && s.who.every(id => l.some(p => p.id === id))); if (sc) { await overhear(null, sc); return end1(g); }
     spend(); const f = l.find(p => p.fake), w = f && Math.random() < .7 ? f : pick(l), t = fill(w === f ? pick(S.eavesFake) : w.id === 'yagu' ? S.mute.eaves : pick(S.eavesReal), w); if (w === f) note(w, '偷聽：' + t); await say('偷聽', t, true); return end1(g);
   }
@@ -277,14 +278,14 @@ export function makeDay(X) {
   const clue = t => { (G.clues ||= []).push({ d: G.day, t }); };
   async function feet() { // 井邊的濕腳印：順著走，看停在哪間房門口。七成是真的
     begin(); const g = pl.feet, yw = zn('yard').w, va = yw(.35, .9), vb = yw(1.2, 3.4), f0 = G.foot?.d === G.day && G.foot; view([va.x, 1.7, va.z], [vb.x, .1, vb.z], 50, { k: 2, par: .6, sway: .5 }); if (!f0 && !await ask1('', '井沿上濕淋淋的，一排光腳的腳印，一路往屋裡去。', [{ t: '順著腳印走（1 行動）', v: 1 }, { t: '算了', e: 1, v: 0 }])) return end1(g); acts([]);
-    if (!f0) { spend(); const F0 = fakesIn(G).filter(p => p.night && p.night <= G.day), ro = ['room1', 'room2', 'room3', 'kitchen'], to = F0.length && Math.random() < .7 ? roomOf(pick(F0).id) : F0.length || Math.random() < .4 ? pick(ro) : ''; const t = to ? `腳印進了樓，一路滴著水，停在${PN[to]}門口。\n門裡門外，只有進去的，沒有出來的。` : '你跟了一圈，腳印又繞回井邊。\n比一比大小，是秦嬸早上來打水踩的。'; G.foot = { d: G.day, t }; clue(to ? `後院的濕腳印，停在${PN[to]}門口` : '後院的濕腳印是秦嬸的'); } await say('', G.foot.t, true); zn('yard').src.feet.visible = false; return end1(g);
+    if (!f0) { spend(); const F0 = fakesIn(G).filter(p => p.night && p.night <= G.day), ro = ['room1', 'room2', 'room3', 'room4', 'room5'], to = F0.length && Math.random() < .7 ? roomOf(pick(F0).id) : F0.length || Math.random() < .4 ? pick(ro) : ''; const t = to ? `腳印進了樓，一路滴著水，停在${PN[to]}門口。\n門裡門外，只有進去的，沒有出來的。` : '你跟了一圈，腳印又繞回井邊。\n比一比大小，是秦嬸早上來打水踩的。'; G.foot = { d: G.day, t }; clue(to ? `後院的濕腳印，停在${PN[to]}門口` : '後院的濕腳印是秦嬸的'); } await say('', G.foot.t, true); zn('yard').src.feet.visible = false; return end1(g);
   }
   function lockMenu(n) { // 柴房裡的人
     const p = n.p, real = [{ t: '聽他辯解', v: async () => { acts([]); const r = S.rebut[p.id]; await speak(p, r ? pick(r[p.fake ? 'fake' : 'real']) : pick(S.people[p.id].chat)); } }, { t: '觀察', v: () => observe(n) }, { t: `貼硃砂符（${G.talisman}）`, off: !G.talisman, v: () => talisman(n) }, { t: '放出來', v: () => release(n) }], known = [{ t: '跟牠說話', v: async () => { acts([]); await say(`${nm(p)}（畫皮）`, pick([...S.knownReact.lockTaunt, S.knownTaunt[p.id]].filter(Boolean)), true); } }, { t: p.told ? '樓裡還有誰？（問過了）' : '問牠樓裡還有誰', off: p.told, v: () => confess(n) }];
     return ask1(p.known ? `${nm(p)}（畫皮）` : `${nm(p)}　${hearts(p.aff)}`, p.known ? `${nm(p)}隔著鐵鍊看著你，一動也不動。\n明天一早，縣衙就會來領。` : `${nm(p)}被鎖在柴房裡，聽著外頭的動靜。`, [...(p.known ? known : real), { t: '離開', e: 1, v: null }]);
   }
   async function confess(n) { // 問已經現形的畫皮：七成說實話
-    const p = n.p; spend(); acts([]); p.told = true; const o = fakesIn(G), ok = Math.random() < .7, ro = ['room1', 'room2', 'room3', 'kitchen'], to = o.length ? ok ? roomOf(pick(o).id) : Math.random() < .5 ? pick(ro) : '' : ok ? '' : pick(ro), w = `${nm(p)}（畫皮）`; SFX.sting();
+    const p = n.p; spend(); acts([]); p.told = true; const o = fakesIn(G), ok = Math.random() < .7, ro = ['room1', 'room2', 'room3', 'room4', 'room5'], to = o.length ? ok ? roomOf(pick(o).id) : Math.random() < .5 ? pick(ro) : '' : ok ? '' : pick(ro), w = `${nm(p)}（畫皮）`; SFX.sting();
     await say(w, to ? `「還有一張皮，睡在${PN[to]}。」\n牠說完就笑了。「掌櫃的，我說的話，你敢信嗎？」` : '「只剩我一個了。」\n牠歪著頭看你。「……你要是真的信，今晚就睡熟一點。」', true); clue(`柴房裡的畫皮說：${to ? `還有一張皮，睡在${PN[to]}` : '只剩牠一個'}`);
   }
   async function release(n) { const p = n.p; spend(); acts([]); SND.one('lock', null, 0, 0, .6); await X.fade(1, .5); n.a.group.removeFromParent(); X.drop(n.a); await gone(n, 'in'); p.loc = 'yard'; aff(p, -2); hud(); props(zn('woodshed')); props(zn('yard')); await say('', fill(S.dispose.releaseText, p), true); X.hideDialog(); await X.fade(0, .6); return true; }

@@ -1,6 +1,6 @@
 // 灶房與三間客房。每個場景回傳：sc 場景、nav 走動範圍與站位、spots 可以互動的地方、seats/stools 座位
 import * as THREE from 'three';
-import { UPDOORS, UPY, Kit, R, pick, setSeed, glow, sign, ground, stool, wet, makeRain, waveCloth } from './world.js';
+import { BACKDOORS, UPDOORS, UPY, Kit, R, pick, setSeed, glow, sign, ground, stool, wet, makeRain, waveCloth } from './world.js';
 const V2 = (a, b) => new THREE.Vector2(a, b), V3 = (a, b, c) => new THREE.Vector3(a, b, c);
 
 // ---------- 額外的布料與磚 ----------
@@ -30,10 +30,11 @@ let viewMt; const viewM = () => viewMt ||= new THREE.ShaderMaterial({ uniforms: 
 function shell(M, sc, K, W, D, H, o) {
   const X = W / 2, Z = D / 2, wz = o.win ?? -.2, ww = o.winW ?? 1.9;
   if (o.stone) { const [g] = ground(M, W, D, 2.6); sc.add(g); } else for (let i = 0, n = Math.round(D / .32); i < n; i++) K.box('plank', W, .05, D / n - .006, 0, -.025, -Z + (i + .5) * D / n);
-  K.box('plaster', W, H, .16, 0, H / 2, -Z - .08); if (o.right) { const [a, h, t] = o.right; K.box('plaster', .16, H, Z - a - h, X + .08, H / 2, (Z + a + h) / 2).box('plaster', .16, H, a - h + Z, X + .08, H / 2, (a - h - Z) / 2).box('plaster', .16, H - t, h * 2, X + .08, (H + t) / 2, a); } else K.box('plaster', .16, H, D, X + .08, H / 2, 0); K.box('plaster', .16, 1.0, D, -X - .08, .5, 0).box('plaster', .16, H - 2.15, D, -X - .08, (H + 2.15) / 2, 0); for (const [a, b] of [[-Z, wz - ww / 2], [wz + ww / 2, Z]]) K.box('plaster', .16, 1.15, b - a, -X - .08, 1.575, (a + b) / 2);
+  if (o.back) { for (const [a, b] of [[-X, wz - ww / 2], [wz + ww / 2, X]]) K.box('plaster', b - a, H, .16, (a + b) / 2, H / 2, -Z - .08); K.box('plaster', ww, 1.0, .16, wz, .5, -Z - .08).box('plaster', ww, H - 2.15, .16, wz, (H + 2.15) / 2, -Z - .08); } else K.box('plaster', W, H, .16, 0, H / 2, -Z - .08); if (o.right) { const [a, h, t] = o.right; K.box('plaster', .16, H, Z - a - h, X + .08, H / 2, (Z + a + h) / 2).box('plaster', .16, H, a - h + Z, X + .08, H / 2, (a - h - Z) / 2).box('plaster', .16, H - t, h * 2, X + .08, (H + t) / 2, a); } else K.box('plaster', .16, H, D, X + .08, H / 2, 0); if (o.back) K.box('plaster', .16, H, D, -X - .08, H / 2, 0); else { K.box('plaster', .16, 1.0, D, -X - .08, .5, 0).box('plaster', .16, H - 2.15, D, -X - .08, (H + 2.15) / 2, 0); for (const [a, b] of [[-Z, wz - ww / 2], [wz + ww / 2, Z]]) K.box('plaster', .16, 1.15, b - a, -X - .08, 1.575, (a + b) / 2); }
   const dx = o.door, nf = o.embed || o.noFront; if (!nf) K.box('plaster', dx - .55 + X, H, .16, (-X + dx - .55) / 2, H / 2, Z + .08).box('plaster', X - dx - .55, H, .16, (X + dx + .55) / 2, H / 2, Z + .08).box('plaster', 1.1, H - 2.2, .16, dx, (H + 2.2) / 2, Z + .08);
   if (!nf) { for (const s of [-1, 1]) K.box('beam', .12, 2.2, .2, dx + s * .55, 1.1, Z + .04); K.box('beam', 1.3, .13, .2, dx, 2.24, Z + .04); }
   for (const x of [-X, X]) for (const z of [-Z, Z]) K.box('beam', .2, H, .2, x, H / 2, z); for (const x of [-X, X]) K.box('beam', .16, .18, D, x, H - .1, 0); for (const z of [-Z, Z]) K.box('beam', W, .18, .16, 0, H - .1, z); for (let z = -Z + .8; z < Z; z += 1.25) K.box('beam', W, .16, .13, 0, H - .02, z); for (let x = -X + .3; x < X; x += .55) K.box('dark', .06, .07, D, x, H + .08, 0); K.box('plank', W + .3, .05, D + .3, 0, H + .14, 0); K.box('beam', W, .09, .05, 0, .06, -Z + .03).box('beam', .05, .09, D, -X + .03, .06, 0); if (!o.right) K.box('beam', .05, .09, D, X - .03, .06, 0);
+  if (o.back) { for (const s of [-1, 1]) K.box('beam', .1, 1.3, .2, wz + s * ww / 2, 1.575, -Z - .04); K.box('beam', ww + .1, .1, .24, wz, .98, -Z - .02).box('beam', ww + .1, .1, .2, wz, 2.18, -Z - .04); for (let i = 1; i < 8; i++) K.box('dark', .03, 1.15, .035, wz - ww / 2 + ww * i / 8, 1.57, -Z - .08); for (let i = 1; i < 4; i++) K.box('dark', ww, .03, .035, wz, 1.0 + 1.15 * i / 4, -Z - .08); const m = new THREE.Mesh(new THREE.PlaneGeometry(ww + .3, 1.45), viewM()); m.position.set(wz, 1.575, -Z - .2); sc.add(m); return; }
   for (const s of [-1, 1]) K.box('beam', .2, 1.3, .1, -X - .04, 1.575, wz + s * ww / 2); K.box('beam', .24, .1, ww + .1, -X - .02, .98, wz).box('beam', .2, .1, ww + .1, -X - .04, 2.18, wz); for (let i = 1; i < 6; i++) K.box('dark', .035, 1.15, .03, -X - .08, 1.57, wz - ww / 2 + ww * i / 6); for (let i = 1; i < 4; i++) K.box('dark', .035, .03, ww, -X - .08, 1.0 + 1.15 * i / 4, wz);
   if (o.embed) { const m = new THREE.Mesh(new THREE.PlaneGeometry(ww + .3, 1.45), viewM()); m.position.set(-X - .2, 1.575, wz); m.rotation.y = Math.PI / 2; sc.add(m); return; }
   const bm = new THREE.MeshBasicMaterial({ map: outside(), fog: false }); backs.push(bm); const bd = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.5), bm); bd.position.set(-X - 3.2, 1.35, wz - .3); bd.rotation.y = Math.PI / 2; sc.add(bd);
@@ -71,6 +72,22 @@ export function makeKitchen(M, q) {
 
 // ============ 客房 ============
 // beds：行李放的位置（地上、床邊、櫃上），依住客順序使用
+// 大通鋪：靠後牆一整排木板床，睡六個人，門邊的空地再打兩個地鋪。玄字房住女客，黃字房住男客
+export const BUNK = [-2.55, -1.53, -.51, .51, 1.53, 2.55], BZ = -1.62, BY = .50;
+function makeBunk(M, id, door) {
+  mats(M); setSeed(id === 'room4' ? 64 : 65); const f = id === 'room4', sc = new THREE.Group(), K = new Kit(M), W = 6.2, D = 5.2, H = 2.9, X = W / 2, Z = D / 2, m = f ? -1 : 1, solid = [], fl = [], o = { back: true, win: 0, winW: 2.4, door, embed: true }; shell(M, sc, K, W, D, H, o); lantern(sc, K, .1, 2.28, .55, .95, .4);
+  // 床板、床沿、每個人的枕頭和摺好的被子
+  const dz = 1.98, bz = -Z + dz / 2; for (let i = 0; i < 12; i++) K.box('plank', W / 12 - .008, .06, dz, -X + (i + .5) * W / 12, BY - .05, bz); K.box('beam', W, .16, .10, 0, BY - .10, -Z + dz).box('dark', W, BY - .16, .04, 0, (BY - .16) / 2, -Z + dz - .06); for (let i = 0; i <= 6; i++) K.box('beam', .10, BY, .10, -X + .05 + (W - .1) * i / 6, BY / 2, -Z + dz); const q = f ? ['madder', 'quilt', 'indigo', 'rug2', 'ochre', 'madder'] : ['indigo', 'straw', 'ochre', 'quilt', 'indigo', 'rug2'];
+  BUNK.forEach((x, i) => { K.box('straw', .92, .03, 1.86, x, BY - .005, bz).add('linen', new THREE.CapsuleGeometry(.075, .30, 5, 12), x, BY + .065, -Z + .22, 0, 0, Math.PI / 2); });
+  solid.push(['b', 0, bz, X, dz / 2 + .04, 0]); for (const x of [-X + .06, X - .06]) K.box('beam', .10, H, .10, x, H / 2, -Z + dz); K.box('beam', W, .09, .09, 0, 2.28, -Z + dz); for (let i = 0; i < 5; i++) K.box(q[i], .52, R(.42, .7), .02, -2.3 + i * 1.12 + R(-.12, .12), 1.98, -Z + dz + .02, 0, R(-.06, .06));
+  // 門另一側：小桌、凳子、櫃子
+  const tx = f ? 1.35 : -1.05, wx = f ? 2.62 : -2.62; K.push(tx, 0, 1.45).desk(.85, .85, .74).pop(); solid.push(['b', tx, 1.45, .46, .46, 0]); fl.push(candle(M, sc, K, tx + .22, .765, 1.62)); K.lathe('glaze', [[0, 0], [.06, 0], [.1, .06], [.09, .12], [.04, .15], [0, .155]], tx - .15, .765, 1.35, 16); for (let i = 0; i < 3; i++) K.lathe('glaze', [[0, 0], [.018, 0], [.036, .035], [.032, .035], [0, .008]], tx + .05 + i * .1, .765, 1.2, 12);
+  if (f) { K.push(wx, 0, Z - .32).cabinet(.9, .85, .5, 2).pop(); solid.push(['b', wx, Z - .32, .47, .28, 0]); K.lathe('iron', [[0, 0], [.17, 0], [.24, .1], [.23, .1], [.16, .02], [0, .02]], wx, .87, Z - .32, 22); K.add('iron', new THREE.CylinderGeometry(.15, .15, .015, 28), wx + .1, 1.28, Z - .1, Math.PI / 2 - .2).jar(wx - .28, .87, Z - .3, .4, 'glaze'); }
+  else { K.jar(wx, 0, Z - .4, .8, 'clay').basket(wx + .62, Z - .35, .9); solid.push(['c', wx, Z - .4, .3], ['c', wx + .62, Z - .35, .26]); for (let i = 0; i < 3; i++) K.cyl('rail', .016, .02, 1.7, wx - .28 + i * .09, .85, .45 + i * .12, 7, .06 * (i - 1), 0, .12); }
+  K.push(f ? -1.1 : .55, 0, .55).rugOn(1.5, 1.0, f ? 'rug' : 'rug2', f ? 'rug2' : 'rug').pop();
+  const seats = [seatAt(0, tx - .82 * m, 1.45, tx, 1.45), seatAt(0, tx, .62, tx, 1.45)], st = [{ k: 'stand', x: f ? -2.1 : 2.3, z: .15, ry: .4 * -m }, { k: 'stand', x: f ? .2 : .9, z: -.05, ry: 0 }], beds = [...BUNK.map((x, i) => ({ x: x + .1, y: BY + .01, z: -Z + dz - .35, m: q[i], s: .8, at: { x, z: -.2 } })), { x: f ? -2.75 : 2.75, y: 0, z: 2.2, m: 'linen', s: .8 }, { x: f ? -2.75 : 2.75, y: 0, z: .1, m: 'indigo', s: .8 }];
+  for (const b of beds) if (b.y < .05) solid.push(['c', b.x, b.z, .24]); const stools = seats.map(p => stool(M, sc, p)); sc.add(K.build()); return { g: sc, stations: [...seats, ...st], stools, solid, beds, W, D, H, door, win: 0, back: true };
+}
 function makeGuest(M, id) {
   mats(M); setSeed({ room1: 61, room2: 62, room3: 63 }[id]); const sc = new THREE.Group(), K = new Kit(M), W = 6.2, D = 5.2, H = 2.9, X = W / 2, Z = D / 2, solid = [], beds = [], fl = [], o = { win: -.3, winW: 2.0, door: 1.4, embed: true }; shell(M, sc, K, W, D, H, o); lantern(sc, K, .1, 2.28, -.2, .95, .4); let seats;
   const tbl = (x, z, w, d) => { K.push(x, 0, z).desk(w, d, .74).pop(); solid.push(['b', x, z, w / 2 + .03, d / 2 + .03, 0]); }, tea = (x, y, z) => { K.lathe('glaze', [[0, 0], [.06, 0], [.1, .06], [.09, .12], [.04, .15], [0, .155]], x, y, z, 16); K.add('glaze', new THREE.TorusGeometry(.06, .01, 6, 16, Math.PI), x, y + .13, z); K.cyl('glaze', .012, .018, .11, x + .12, y + .09, z, 8, 0, -.9); for (let i = 0; i < 3; i++) K.lathe('glaze', [[0, 0], [.018, 0], [.036, .035], [.032, .035], [0, .008]], x + .22 + (i % 2) * .08, y, z - .1 + i * .09, 12); };
@@ -91,18 +108,25 @@ function makeGuest(M, id) {
   }
   for (const b of beds) if (b.y < .05) solid.push(['c', b.x, b.z, .24]); const stations = [...seats, ...o.st], stools = seats.map(p => stool(M, sc, p)); sc.add(K.build()); return { g: sc, stations, stools, solid, beds, W, D, H, door: o.door, win: o.win };
 }
+// 兩扇門板
+const leaf2 = (M, sc, at, ang) => [-1, 1].map(s => { const k = new Kit(M); k.push(s * .32, .02, 0).box('plank', .63, .95, .05, 0, .5, 0); for (const y of [.06, .93, 2.1]) k.box('dark', .63, .07, .07, 0, y, 0); for (const t of [-1, 1]) k.box('dark', .05, 2.14, .07, t * .295, 1.08, 0); k.pop().push(s * .32, 1.52, .015).lattice(.50, 1.06, true, 4, 6).pop().push(s * .32, 1.52, -.015, Math.PI).lattice(.50, 1.06, true, 4, 6).pop(); k.add('iron', new THREE.TorusGeometry(.045, .010, 6, 16), s * .55, 1.02, .05); const g = new THREE.Group(); g.add(k.build()); g.position.set(...at(s)); g.rotation.y = ang; g.userData.s = s; sc.add(g); return g; });
 // 三間客房直接接在二樓走廊右側：房間的前牆（+z）貼著大堂右牆，所以整間轉 -90 度
 export function attachRooms(M, q, hall) {
   const sc = hall.sc, X0 = 5.6; hall.rooms = UPDOORS.map(d => {
     const r = makeGuest(M, d.id), cx = X0 + r.D / 2, cz = d.z - r.door, w = (x, z) => ({ x: cx - z, z: cz + x }); r.g.position.set(cx, UPY, cz); r.g.rotation.y = -Math.PI / 2; r.g.visible = false; sc.add(r.g);
     if (cz - 3.1 < -15) { const K = new Kit(M), a = -15.1 - cz, b = -r.W / 2; K.box('plaster', a - b, 2.9, .16, (a + b) / 2, 1.45, r.D / 2 + .08); r.g.add(K.build()); }   // 天字房比大堂長，多出來的那段前牆
     // 兩扇門：往房裡開
-    const leaves = [-1, 1].map(s => { const k = new Kit(M); k.push(s * .32, .02, 0).box('plank', .63, .95, .05, 0, .5, 0); for (const y of [.06, .93, 2.1]) k.box('dark', .63, .07, .07, 0, y, 0); for (const t of [-1, 1]) k.box('dark', .05, 2.14, .07, t * .295, 1.08, 0); k.pop().push(s * .32, 1.52, .015).lattice(.50, 1.06, true, 4, 6).pop().push(s * .32, 1.52, -.015, Math.PI).lattice(.50, 1.06, true, 4, 6).pop(); k.add('iron', new THREE.TorusGeometry(.045, .010, 6, 16), s * .55, 1.02, .05); const g = new THREE.Group(); g.add(k.build()); g.position.set(X0 - .06, UPY, d.z - s * .645); g.rotation.y = -Math.PI / 2; g.userData.s = s; sc.add(g); return g; });
+    const leaves = leaf2(M, sc, s => [X0 - .06, UPY, d.z - s * .645], -Math.PI / 2);
     const st = r.stations.map(s => ({ ...s, ...w(s.x, s.z), ry: s.ry - Math.PI / 2 })), solid = r.solid.map(s => { const p = w(s[1], s[2]); return s[0] === 'c' ? ['c', p.x, p.z, s[3]] : ['b', p.x, p.z, s[3], s[4], s[5] - Math.PI / 2]; });
     return { id: d.id, n: d.n, z: d.z, g: r.g, leaves, stations: st, stools: r.stools, seats: st.filter(s => s.k === 'seat'), solid, beds: r.beds.map(b => ({ ...b, wx: w(b.x, b.z).x, wz: w(b.x, b.z).z, wat: b.at && w(b.at.x, b.at.z) })), box: [X0 + .1, X0 + r.D - .1, cz - r.W / 2 + .1, cz + r.W / 2 - .1], open: 0, tgt: 0, w, set(k) { this.open = k; const e = k * k * (3 - 2 * k); for (const l of leaves) l.rotation.y = -Math.PI / 2 + l.userData.s * e * 1.72; r.g.visible = k > .001; } };
   });
+  // 後面走廊的兩間大通鋪：前牆貼著走廊後牆，不用轉
+  for (const d of BACKDOORS) {
+    const r = makeBunk(M, d.id, d.x - d.cx), cz = -15.1 - r.D / 2, w = (x, z) => ({ x: d.cx + x, z: cz + z }); r.g.position.set(d.cx, UPY, cz); r.g.visible = false; sc.add(r.g);
+    const leaves = leaf2(M, sc, s => [d.x - s * .645, UPY, -15.04], 0); hall.rooms.push({ id: d.id, n: d.n, x: d.x, z: -15, back: true, g: r.g, leaves, stations: r.stations.map(s => ({ ...s, ...w(s.x, s.z) })), stools: r.stools, seats: [], solid: r.solid.map(s => { const p = w(s[1], s[2]); return s[0] === 'c' ? ['c', p.x, p.z, s[3]] : ['b', p.x, p.z, s[3], s[4], s[5]]; }), beds: r.beds.map(b => ({ ...b, wx: w(b.x, b.z).x, wz: w(b.x, b.z).z, wat: b.at && w(b.at.x, b.at.z) })), box: [d.cx - r.W / 2 + .1, d.cx + r.W / 2 - .1, -15.1 - r.D + .1, -15.2], open: 0, tgt: 0, w, door: d.x - d.cx, set(k) { this.open = k; const e = k * k * (3 - 2 * k); for (const l of leaves) l.rotation.y = l.userData.s * e * 1.72; r.g.visible = k > .001; } }); const o = hall.rooms.at(-1); o.seats = o.stations.filter(s => s.k === 'seat');
+  }
   // 房間之間的牆也擋路
-  hall.upSolid = hall.rooms.flatMap(r => [...r.solid, ['b', X0 + 2.6, r.box[2] - .3, 2.8, .4 - .05, 0], ['b', X0 + 2.6, r.box[3] + .3, 2.8, .4 - .05, 0]]);
+  hall.upSolid = hall.rooms.flatMap(r => r.back ? r.solid : [...r.solid, ['b', X0 + 2.6, r.box[2] - .3, 2.8, .4 - .05, 0], ['b', X0 + 2.6, r.box[3] + .3, 2.8, .4 - .05, 0]]);
   hall.peek = new THREE.PointLight(0xffe0b0, 0, 2.6, 1.55); sc.add(hall.peek);
 }
 // ---------- 夜裡 ----------
@@ -116,8 +140,10 @@ export function nightMats(M, on) {
 export const SLEEP = {
   room1: [{ x: 2.45, z: -1.35, y: .60, f: 1, bed: 1 }, { x: 2.45, z: .75, y: .60, f: 1, bed: 1 }, { x: -.35, z: .35, y: .04 }, { x: .62, z: .35, y: .04 }],
   room2: [{ x: 1.78, z: -1.15, y: .60, bed: 1 }, { x: 2.52, z: -1.15, y: .60, bed: 1 }, { x: -1.15, z: .45, y: .04 }, { x: -.25, z: .45, y: .04 }, { x: .65, z: .45, y: .04 }],
+  room4: [...BUNK.map(x => ({ x, z: BZ, y: BY + .02, bed: 1, d: [0, 1.42] })), { x: -2.45, z: 1.15, y: .04 }, { x: -1.50, z: 1.15, y: .04 }],
+  room5: [...BUNK.map(x => ({ x, z: BZ, y: BY + .02, bed: 1, d: [0, 1.42] })), { x: 2.55, z: 1.15, y: .04 }, { x: 2.55 - .95, z: 1.15, y: .04, }],
   room3: [{ x: -1.25, z: .5, y: .04 }, { x: -.30, z: .5, y: .04 }, { x: .62, z: .5, y: .04 }, { x: .45, z: -1.35, y: .04 }],
-  kitchen: [{ x: 2.98, z: 2.2, y: .10, f: 1, bed: 1 }, { x: 3.62, z: 2.2, y: .10, f: 1, bed: 1 }, { x: 1.72, z: -.55, y: .04 }, { x: -1.95, z: 1.30, y: .04 }, { x: -1.20, z: 1.30, y: .04 }, { x: .80, z: -.55, y: .04 }, { x: -.12, z: -.55, y: .04 }, { x: -3.34, z: .20, y: .04, d: [.10, 1.25] }]   // 後六個是過路客打的地鋪：平常最多三人，斷橋那晚最多六人。d：人站在旁邊時的位置
+  kitchen: [{ x: 2.98, z: 2.2, y: .10, f: 1, bed: 1 }, { x: 3.62, z: 2.2, y: .10, f: 1, bed: 1 }, { x: 1.72, z: -.55, y: .04 }, { x: -1.95, z: 1.30, y: .04 }, { x: -1.20, z: 1.30, y: .04 }, { x: .80, z: -.55, y: .04 }, { x: -.12, z: -.55, y: .04 }, { x: -3.34, z: .20, y: .04, d: [.10, 1.25] }]   // 平常沒人睡，斷橋那晚客房擠不下才用。d：人站在旁邊時的位置
 };
 const cover = (w, l, h, flat) => { const g = new THREE.PlaneGeometry(w, l, 18, 26).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w * 2, z = p.getZ(i) / l * 2, e = Math.max(0, 1 - Math.abs(x) ** 4.5) * Math.max(0, 1 - Math.abs(z) ** 7), n = Math.sin(x * 5 + z * 9) * .010 + Math.sin(z * 17 + x * 3) * .008 + Math.sin(x * 13 - z * 5) * .006; p.setY(i, flat ? .035 + .03 * e * (1 + Math.sin(z * 6 + x * 2)) + n : h * e * (1 - .10 * Math.max(0, .3 - z) + .10 * Math.max(0, z - .1)) + n * 1.4 + .006); if (flat) p.setX(i, p.getX(i) + (z < -.1 ? (-.1 - z) * .34 : 0)); } g.computeVertexNormals(); return g; };
 // 手上的燈籠：掛在一根短桿上，桿子從右下角伸出來
