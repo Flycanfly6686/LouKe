@@ -11,7 +11,7 @@ import SND from './sound.js';
 
 const rnd = Math.random, one = a => a[rnd() * a.length | 0], LAST = NIGHTS - 1;
 const PLAN = [3, 3, 2, 2, 2, 1, 1, 1, 0, 0, 0, 0];
-const FROM = { han: 2 }, TILL = { mother: 2, zhou: 3, liu: 6 };   // 路引上的日期：韓捕快初十才簽發；其他三位太晚來，假日期就不假了
+const FROM = { han: 2 }, TILL = { mother: 2, zhou: 3, su: 4, shen: 4, han: 4, liu: 6 };   // 路引上的日期：韓捕快初十才簽發；婦人、老周、柳先生太晚來，假日期就不假了。蘇姑娘、沈姑娘、韓捕快的兩人劇情最多，最晚第五夜到，後面才演得完
 const BADDATE = { mother: 3, zhou: 4, liu: 7, su: 8, chen: 10 };
 // 密函可能藏的地方：[區塊, 東西的位置, 站的位置]；客房用床鋪的位置
 const HIDE = { counter: ['hall', [3.45, 1.15, -3.9], [2.7, -3.9], '大堂的櫃台後面'], kitchen: ['kitchen', [-.78, 1.0, -2.68], [-.78, -1.72], '灶房的灶台後面'], corridor: ['up', [-4.95, .55, -13.4], [-4.3, -12.9], '二樓走廊盡頭'], yard: ['yard', [-2.45, .3, -3.75], [-1.95, -3.3], '後院的樹下'], woodshed: ['woodshed', [-1.45, .5, .85], [-.75, .7], '柴房的柴堆後面'], room1: ['room1', null, null, '天字房的床底下'], room2: ['room2', null, null, '地字房的床底下'], room3: ['room3', null, null, '雅間的鋪蓋底下'] };
@@ -27,7 +27,7 @@ export function makeStory(E, quest) {
   // ---------- 新的一局 ----------
   function order(ids) {
     const o = PLAN.map(() => []), left = ids.filter(id => !(id in FROM) && !(id in TILL)), put = (id, a, b) => { const l = []; for (let i = a; i <= b; i++) if (o[i].length < PLAN[i]) l.push(i); o[one(l)].push(id); };
-    const first = one(['zhou', 'su']); o[0].push(first); for (const [id, b] of Object.entries(TILL)) if (id !== first) put(id, 0, b); for (const [id, a] of Object.entries(FROM)) put(id, a, 7); for (const id of left) if (id !== first) put(id, 0, 7); return o.map(E.shuffle);
+    const first = one(['zhou', 'su']); o[0].push(first); for (const [id, b] of Object.entries(TILL)) if (id !== first) put(id, FROM[id] || 0, b); for (const [id, a] of Object.entries(FROM)) if (!(id in TILL)) put(id, a, 7); for (const id of left) if (id !== first) put(id, 0, 7); return o.map(E.shuffle);
   }
   function setup(G) { // 補上主線要用的欄位；三夜版的舊存檔也從這裡接下去
     while (G.order.length < NIGHTS) G.order.push([]); G.mclue ||= []; G.mem ||= 0; G.wrong ||= 0; G.paidTax ||= 0;
