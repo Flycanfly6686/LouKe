@@ -1,3 +1,4 @@
+import { glue } from './typeset.js';
 // 掌櫃手記：第一次遇到某件事時跳出一張小卡，不會擋住操作。看過就記在瀏覽器裡
 const TOUCH = matchMedia('(pointer: coarse)').matches, KEY = 'louke3d_tips', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 let S; try { S = JSON.parse(get(KEY) || '{}'); } catch { S = {}; } S.seen ||= {};
@@ -31,7 +32,7 @@ const T = {
 const box = document.body.appendChild(Object.assign(document.createElement('aside'), { id: 'tip' })), P = box.appendChild(document.createElement('p')), B = box.appendChild(document.createElement('button')); box.setAttribute('role', 'status'); B.textContent = TOUCH ? '知道了' : '知道了（Enter）'; addEventListener('keydown', e => { if (e.key === 'Enter' && cur && !dlg.classList.contains('on')) closeTip(); });
 // place：直式畫面時貼在對話框上方
 let cur = null, q = [], lit = null, tm = 0; const dlg = document.getElementById('dialog'), place = () => { if (cur) box.style.setProperty('--tb', (dlg.classList.contains('on') ? innerHeight - dlg.getBoundingClientRect().top + 10 : 24) + 'px'); }; setInterval(place, 200); const dark = () => { lit?.classList.remove('lit'); lit = null; };
-function next() { if (cur || !q.length) return; cur = q.shift(); const [t, sel] = T[cur]; P.textContent = t; box.classList.add('on'); lit = sel && document.querySelector(sel); lit?.classList.add('lit'); place(); clearTimeout(tm); tm = setTimeout(() => closeTip(), 24000); }
+function next() { if (cur || !q.length) return; cur = q.shift(); const [t, sel] = T[cur]; P.textContent = glue(t); box.classList.add('on'); lit = sel && document.querySelector(sel); lit?.classList.add('lit'); place(); clearTimeout(tm); tm = setTimeout(() => closeTip(), 24000); }
 export function closeTip(id) { if (id) { q = q.filter(x => x !== id); if (cur !== id) return; } if (!cur) return; cur = null; clearTimeout(tm); box.classList.remove('on'); dark(); setTimeout(next, 500); }
 B.onclick = e => { e.stopPropagation(); closeTip(); };
 export function tip(id) { if (S.off || S.seen[id] || !T[id]) return; S.seen[id] = 1; set(KEY, JSON.stringify(S)); q.push(id); next(); }
@@ -39,7 +40,7 @@ export const clearTips = () => { q = []; cur = null; box.classList.remove('on');
 export const tipsOn = () => !S.off, setTips = v => { S.off = v ? 0 : 1; if (v) S.seen = {}; else clearTips(); set(KEY, JSON.stringify(S)); };
 export const HELP = `<h2>玩法說明</h2>
 <h3>你要做什麼</h3><p>你是歸雁樓的掌櫃，要撐過十二夜。叩門的人裡，有些是畫皮。第十二夜攻城時，樓裡一張畫皮也沒有，就守住了。畫皮要是多過活人，當夜就會屠樓。每過一夜會自動存檔。</p>
-<h3>夜裡叩門</h3><p>看告示記住今夜的破綻，再查路引、舉燈照臉、看雙手、問話。燈油和鹽每夜會補。放錯了人，白天還有機會。</p><p>第三夜起，除了住客，還會有過路客。每一局來的人都不一樣。他們只住一晚，睡在灶房的地鋪，隔天傍晚就走。</p><p>被你擋在門外、趕出去或自己離開的人，過幾夜可能會回來。回來的不一定還是本人，可以問問他「上回的事」。</p>
+<h3>夜裡叩門</h3><p>看告示記住今夜的破綻，再查路引、舉燈照臉、看雙手、問話。燈油和鹽每夜會補。放錯了人，白天還有機會。</p><p>第三夜起，除了住客，還會有過路客。每一局來的人都不一樣。他們只住一晚，隔天傍晚就走。</p><p>被你擋在門外、趕出去或自己離開的人，過幾夜可能會回來。回來的不一定還是本人，可以問問他「上回的事」。</p>
 <h3>三更</h3><p>可以提燈巡樓，看看聲音是從哪裡來的。說不定救得了人，也可能撞見不該看的。</p>
 <h3>白天</h3><p>上午和午後各有一半的行動。大堂、二樓客房、灶房、後院、柴房都能去，每一扇門都可以推開走過去。</p><p>電腦：滑鼠轉頭，W A S D 走動，左鍵或 E 互動，Q 貼門偷聽，B 住客簿，N 入夜，按住 Alt 浮出游標。</p><p>・灶房的飯碗：剩幾碗，樓裡就有幾張畫皮<br>・客房：貼門偷聽、翻行李<br>・後院：井邊的濕腳印，可以追一次<br>・客人：閒聊、打聽、奉茶、觀察、旁聽、跟蹤</p>
 <h3>找到了怎麼辦</h3><p>跟他說話，選「處置」。硃砂符會讓畫皮現形；現形後關進柴房，隔天縣衙會送賞銀來。柴房最多關四個人。桃木釘能直接釘死牠，但釘錯兩個活人，你就得坐牢。這些都可以請灶房的秦嬸代買。</p><h3>出門</h3><p>按大堂的大門會打開霜渡鎮地圖，選一個地方就能過去。到了那裡，點路牌或右上角的「地圖」（M）可以再換地方，選「客棧」就回來。小七賣銅鏡、香灰、艾草和各種用品。香灰白天撒在二樓走廊，隔天早上去看有沒有腳印。街坊會說閒話，也能猜碗、釣魚。左邊是城隍廟，求籤、上香、換紙錢。右邊是縣衙，可以查戶籍。左邊走到底的柵門通往亂葬崗。有些住客白天會出門。</p><h3>錢</h3><p>住客付房錢，每天要扣伙食。第三、六、九夜後的早上縣衙來收稅，付不出來就會封樓。</p><h3>密函</h3><p>聽說樓裡藏了密函，就去那幾個地方找。找到了會知道畫皮要對哪間房下手。那一夜三更守在那裡，救得下人，也看得見是誰。</p><h3>召集和門主</h3><p>第二天起，可以在大堂櫃台召集大家，一天一次。畫皮也會指認活人，別全信。畫皮現形時可能說出門主的線索，有兩條以上就能當面指認門主。</p><h3>真相</h3><p>有些事跟你自己有關。留意大家說到你的話，疑點會記在住客簿的「真相」裡，夠了就能往下查。查到最後，第十二夜來叩門的人會不一樣。</p>
