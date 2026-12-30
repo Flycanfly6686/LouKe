@@ -96,8 +96,8 @@ function handsScene() { const sc = new THREE.Scene(); sc.background = new THREE.
 const zhou0 = async () => { const a = await loadActor('zhou', texCap()); try { await a.fake(); } catch (e) { console.error(e); } return a; };
 // ---------- 主畫面 ----------
 async function title() {
-  day.stop(); truth.clear(); clearTips(); const sv = loadSave(); $('b-cont').hidden = !sv; if (sv) $('b-cont').textContent = `繼續（第${N3[sv.phase === 'day' ? sv.day - 1 : sv.day]}${sv.phase === 'day' ? '天' : '夜'}）`;
-  clearFigs(); lampOn = 0; post.U.red.value = 0; post.U.glitch.value = 0; const a = put(st.street.sc, await zhou0()); a.fk?.set(1); a.group.position.set(-.34, 0, -1.45); a.group.rotation.y = .1; a.glow(1.7); a.play(a.fk ? 'lurk' : 'idle', 0); a.update(0, .5); a.look = cp; const h = a.headAt(new THREE.Vector3()).y; st.street.setDoor(1); cur = st.street; view([.06, h + .02, -.20], [.06, h - .10, -1.45], 36, { cut: 1 }); $('title').classList.add('on'); $('hud').classList.remove('on'); SND.where('none'); SFX.setAmbience('title');
+  day.stop(); truth.clear(); clearTips(); const sv = loadSave(); $('b-cont').disabled = !sv; $('t-tip').textContent = sv ? `存檔停在第${N3[sv.phase === 'day' ? sv.day - 1 : sv.day]}${sv.phase === 'day' ? '天' : '夜'}・建議戴耳機` : '建議戴耳機';
+  clearFigs(); lampOn = 0; post.U.red.value = 0; post.U.glitch.value = 0; const a = put(st.street.sc, await zhou0()); a.fk?.set(1); a.group.position.set(-.34, 0, -1.45); a.group.rotation.y = .1; a.glow(1.7); a.play(a.fk ? 'lurk' : 'idle', 0); a.update(0, .5); a.look = cp; const h = a.headAt(new THREE.Vector3()).y; st.street.setDoor(1); cur = st.street; view([.07, h - .01, -.33], [.07, h - .19, -1.45], 38, { cut: 1 }); $('title').classList.add('on'); $('hud').classList.remove('on'); SND.where('none'); SFX.setAmbience('title');
 }
 // 選難度。回傳難度，關掉就是不玩了
 async function chooseDiff() {
